@@ -44,7 +44,7 @@ Ders demosunda hem canlı servis akışı hem tekrarlanabilir test senaryoları 
 
 ## Kurulum ve çalıştırma
 
-Docker Desktop açıkken VS Code terminalinde depo kökünden çalıştırın.
+GitHub sayfası kaynak kodu ve belgeleri gösterir. Uygulama yerel olarak çalışır. Docker Desktop açıkken VS Code terminalinde depo kökünden çalıştırın.
 
 ```sh
 bash dev.sh
@@ -52,8 +52,10 @@ bash dev.sh
 
 Komut eksik bağımlılıkları kurar, PostgreSQL’i başlatır, migration’ı uygular ve iki geliştirme sunucusunu açar. İlk kurulum için Python 3.13 ve Node.js 22.12+ ile npm gerekir.
 
-- [Yerel arayüz](http://127.0.0.1:5173)
-- [Backend sağlık kontrolü](http://127.0.0.1:8000/health)
+`bash dev.sh` çalışırken aşağıdaki adresleri uygulamayı başlattığınız bilgisayarda tarayıcının adres çubuğuna yapıştırın. Terminali açık bırakın.
+
+- Yerel arayüz · `http://127.0.0.1:5173/`
+- Backend sağlık kontrolü · `http://127.0.0.1:8000/health` · Beklenen yanıt `{"status":"ok"}`
 
 `Ctrl+C` backend ve frontend’i durdurur. PostgreSQL’i durdurmak için depo kökünde `docker compose down` çalıştırın.
 
