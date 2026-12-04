@@ -1,0 +1,22 @@
+# Veri modeli
+
+```mermaid
+erDiagram
+    PLANS ||--o{ PLAN_STOPS : icerir
+    PLACES ||--o{ PLAN_STOPS : kullanilir
+    PLANS ||--o{ AGENT_RUNS : calistirir
+    AGENT_RUNS ||--o{ TOOL_CALLS : kaydeder
+    PLANS |o--o{ PLANS : revizyon
+```
+
+| Tablo | Saklanan veri ve amaç |
+| --- | --- |
+| `places` | Sağlayıcı kimliği, koordinat ve etiketler. Saat ve ücret verilerinin kaynakları ve doğrulama zamanları ayrı tutulur. Sağlayıcı ve dış kimlik çifti benzersizdir. |
+| `plans` | Özgün istek, tercihler, durum, tahmini toplamlar, API sonucu ve önceki plan kimliği. JSONB sonuç, eski revizyonun aynı görünümle açılmasını sağlar. |
+| `plan_stops` | Plan içindeki sıra, mekân referansı, tahmini zamanlar, ziyaret süresi ve rota özeti. Plan ve sıra çifti benzersizdir. |
+| `agent_runs` | Çalışma durumu, başlama ve bitiş, deneme sayısı ve güvenli hata özeti. |
+| `tool_calls` | İlişkili çalışma, araç adı, durum, başlama, süre ve operasyonel özet. |
+
+Plan silinirse durak, çalışma ve çağrılar zincirleme silinir. Bir durağın referans verdiği mekân korunur. Önceki plan silinirse revizyonun üst referansı boşalır. Favori seçimi PostgreSQL’e yazılmaz, tarayıcı plan kimliğini saklar.
+
+`0001` başlangıç şemasını kurar. `0002` sonuç anlık görüntüsü ile revizyon ilişkisini ekler. `alembic check` SQLAlchemy şemasıyla farkı denetler.

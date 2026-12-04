@@ -1,0 +1,91 @@
+# İstanbul Mikro Gezi Planlayıcısı
+
+İstanbul’da birkaç saatlik gezi planlamak isteyen ziyaretçiler ve şehir sakinleri için tasarlanan bir ders projesi. Kullanıcı gezi isteğini doğal dille yazar. MCP tabanlı agent, uygun durakları ve ulaşım seçeneklerini değerlendirerek izlenebilir bir gezi planı önerir.
+
+**Proje durumu** · MCP sunucusu, agent, REST API ve Türkçe gezi planlama arayüzü hazır.
+
+## Temel özellikler
+
+- Doğal dille gezi isteği ve isteğe bağlı tercih formu. İlgi alanı, bütçe, tarih ve saat, toplam süre, başlangıç noktası, ulaşım tercihi ve erişilebilirlik gereksinimleri belirtilebilir.
+- Mekân arama, adresleri koordinata dönüştürme, durakları sıralama ve rota hesaplama. Plan, ziyaret sürelerini ve kaynağı doğrulanmış çalışma saatleri ile giriş ücretlerini hesaba katar.
+- Planın süre, bütçe, açılış saati ve erişilebilirlik açısından kontrolü. Bir koşul karşılanmadığında agent alternatifleri değerlendirir ve çözülemeyen kısıtları kullanıcıya açıklar.
+- Durak sırası, tahmini süre ve mesafe, rota haritası, kullanılan varsayımlar ve doğrulanamayan bilgilerin gösterimi.
+- Planı favoriye ekleme, yeniden açma ve kullanıcı geri bildirimiyle revize etme. Favoriler kullanılan tarayıcıda saklanır.
+- MCP çağrılarının araç adı, durum, süre ve güvenle paylaşılabilir kısa sonuç özetiyle gösterimi. Modelin gizli akıl yürütmesi kaydedilmez.
+
+## Mimari ve tasarım belgeleri
+
+React arayüzü FastAPI üzerinden agent ile iletişim kurar. Agent, yapılandırılabilir bir sağlayıcı üzerinden gerçek bir LLM kullanır ve öğrenci tarafından geliştirilen MCP sunucusuna MCP istemcisiyle bağlanır. İstemci araçları protokol üzerinden keşfeder. Özel MCP sunucusu mekân arama, konum çözümleme, mekân ayrıntısı, rota, plan doğrulama ve alternatif arama araçlarını sunuyor.
+
+Agent, planın mevcut durumunu takip ederek gerekli araçları dinamik seçer, sonuçları değerlendirir ve gerekirse yeniden planlar. Araç gerektirmeyen istekler araç çağrısı olmadan yanıtlanır. Geçerli bir plan bulunduğunda, kullanıcıdan bilgi gerektiğinde veya deneme sınırı dolduğunda süreç sonlanır. Harici servis hatalarında varsa uygun alternatif, kısmi sonuç veya haritasız durak listesi sunulur. Eksik rota verisi kullanıcıya bildirilir.
+
+| Belge | İçerik |
+| --- | --- |
+| [Ürün gereksinimleri](docs/PRD.md) | Kullanıcılar, iş akışları, kapsam ve kapsam dışı özellikler |
+| [Mimari](docs/architecture.md) | Bileşenler, Mermaid veri akışı, MCP iletişimi, agent döngüsü ve hata davranışları |
+| [API belirtimi](docs/api-spec.md) | REST uçları, istek ve yanıt örnekleri, hata kodları |
+| [Veri modeli](docs/data-model.md) | ER şeması, alanlar, ilişkiler, indeksler ve saklama gerekçeleri |
+| [Beş dakikalık demo](docs/demo.md) | Canlı örnekler ve tekrar edilebilir testler |
+| [Rapor taslağı](docs/rapor-taslagi.md) | Mimari, araçlar, teknoloji, senaryolar, sınırlılıklar ve katkılar |
+
+Ders demosunda hem canlı servis akışı hem tekrarlanabilir test senaryoları kullanılabilir.
+
+## Önerilen teknoloji yığını
+
+| Alan | Öneri |
+| --- | --- |
+| Backend | [Python](https://docs.python.org/3/) ve [FastAPI](https://fastapi.tiangolo.com/) |
+| MCP | Resmî [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) ve SDK içindeki FastMCP |
+| Frontend | [React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/docs/) ve [Vite](https://vite.dev/guide/) |
+| Veritabanı | [PostgreSQL](https://www.postgresql.org/docs/current/), [SQLAlchemy](https://docs.sqlalchemy.org/) ve [Alembic](https://alembic.sqlalchemy.org/) |
+| Harita | [Leaflet](https://leafletjs.com/reference.html) ve [OpenStreetMap](https://www.openstreetmap.org/copyright) |
+| Rota ve konum | [openrouteservice](https://giscience.github.io/openrouteservice/api-reference/) adaptörü |
+| Dil modeli | Sunucu tarafında yapılandırılabilen gerçek bir LLM sağlayıcısı |
+
+## Kurulum ve çalıştırma
+
+Docker Desktop açıkken VS Code terminalinde depo kökünden çalıştırın.
+
+```sh
+bash dev.sh
+```
+
+Komut eksik bağımlılıkları kurar, PostgreSQL’i başlatır, migration’ı uygular ve iki geliştirme sunucusunu açar. İlk kurulum için Python 3.13 ve Node.js 22.12+ ile npm gerekir.
+
+- [Yerel arayüz](http://127.0.0.1:5173)
+- [Backend sağlık kontrolü](http://127.0.0.1:8000/health)
+
+`Ctrl+C` backend ve frontend’i durdurur. PostgreSQL’i durdurmak için depo kökünde `docker compose down` çalıştırın.
+
+- [Backend ve PostgreSQL kurulumu](backend/README.md) · Python ortamı, Docker Compose, Alembic ve health kontrolü.
+- [Frontend kurulumu](frontend/README.md) · Vite API yönlendirmesi, TypeScript denetimi, üretim derlemesi ve tarayıcı testleri.
+- [MCP keşfi ve araç örnekleri](backend/README.md#mcp-sunucusu) · Stdio üzerinden çalıştırma ve test komutları.
+
+Kök dizindeki `.env.example`, yerel PostgreSQL ve backend servis ayarlarını içerir. Vite varsayılan olarak `/api` isteklerini yerel FastAPI sunucusuna iletir. Farklı bir hedef için `FRONTEND_API_PROXY_TARGET` ayarlanabilir.
+
+## Veri kaynakları ve atıf gereklilikleri
+
+- **Harita.** Harita üzerinde görünür biçimde “© OpenStreetMap contributors” atfı ve lisans bağlantısı gösterilecek. Standart OSM harita döşemeleri kullanılırsa önbellekleme ve toplu indirme kuralları dâhil döşeme kullanım politikasına uyulacak. [OpenStreetMap lisans ve atıf bilgileri](https://www.openstreetmap.org/copyright) · [OSMF döşeme politikası](https://operations.osmfoundation.org/policies/tiles/)
+- **Rota ve konum.** Güncel HeiGIT taban adresi `https://api.heigit.org` üzerinden `GET /pelias/v1/search` ve `POST /openrouteservice/v2/directions/{profile}/geojson` kullanılır. Ham anahtar `Authorization` başlığında iletilir. Rota başına en fazla 50 nokta kabul edilir. Standard pano örneğinde günlük 2.000 Directions ve 3.000 Geocoding isteği yer alır. Uygulamada etkin günlük ve varsa dakikalık sınırlar, ilgili anahtar ve uç için HeiGIT panosundan doğrulanmalı. Kota hataları otomatik tekrar edilmez. [Güncel API örnekleri](https://playground.heigit.org/) · [Barındırılan API kısıtları](https://giscience.github.io/openrouteservice/hosted-api-restrictions) · [HeiGIT kota açıklaması](https://ask.openrouteservice.org/t/quota-exceeded-on-directions-while-dashboard-shows-full-quota-standard-key/8068) · [Hesap planları](https://account.heigit.org/info/plans)
+- **Rota ve konum atfı.** Sunucu "© openrouteservice.org by HeiGIT | Map data © OpenStreetMap contributors" atfını sonuçla birlikte döndürür. Sonuçları gösterirken atfı görünür tutun ve Pelias sonucunda belirtilen kaynak veri kümesinin lisansına uyun. HeiGIT, güncel API sonuçlarının CC BY-SA 4.0 kapsamında olduğunu belirtiyor. OSM verisi için ODbL atıf ve paylaşım koşulları ayrıca geçerlidir. [HeiGIT kullanım koşulları](https://account.heigit.org/info/tos) · [HeiGIT lisans açıklaması](https://ask.openrouteservice.org/t/free-plan-in-an-app-with-a-paid-tier-license-cc-by-sa-4-0-personal-data-and-attribution-questions/8079) · [OSM lisansı](https://www.openstreetmap.org/copyright)
+- **Mekân bilgileri.** Çalışma saatleri, ücret ve erişilebilirlik bilgileri için her alanın kaynağı ve son doğrulanma zamanı saklanacak. Kaynağı doğrulanamayan alanlar bilinmiyor olarak gösterilecek. Tahmini ziyaret süresi planlama varsayımı olarak işaretlenecek.
+
+## Yapılandırma ve test
+
+| Değişken | Kullanımı |
+| --- | --- |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT` | Yerel veritabanı ve portu |
+| `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | OpenAI uyumlu LLM erişimi |
+| `ORS_API_KEY` | HeiGIT geocoding ve rota erişimi |
+| `FRONTEND_API_PROXY_TARGET` | İsteğe bağlı Vite API sunucusu adresi |
+
+Örnek dosyada servis anahtarları boştur. Gerçek değerleri Git tarafından yok sayılan yerel `.env` içinde tutun.
+
+```sh
+.venv/bin/python -m unittest discover -s backend/tests -v
+npm --prefix frontend run build
+npm --prefix frontend exec -- playwright install chromium
+npm --prefix frontend test
+```
+
+PostgreSQL entegrasyon testi ve migration kontrolleri için [backend rehberine](backend/README.md), beş dakikalık sunum için [demo akışına](docs/demo.md) bakın.
