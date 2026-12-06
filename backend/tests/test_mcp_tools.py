@@ -1,9 +1,12 @@
 import json
+import re
 import sys
 import unittest
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import parse_qs
 from unittest.mock import patch
 
 import httpx
@@ -12,8 +15,15 @@ from mcp.client.stdio import stdio_client
 
 from app.mcp_server import create_server
 from app.travel.catalog import place_details
-from app.travel.contracts import OpeningWindow
+from app.travel.contracts import OpeningWindow, PlaceCandidate
 from app.travel.heigit import BASE_URL, HeiGIT, ProviderError
+from app.travel.osm import (
+    OpenStreetMap,
+    categories_from_tags,
+    is_visit_worthy,
+    matches_category_preference,
+    parse_opening_hours,
+)
 
 TOOLS = {
     "search_places", "geocode_location", "get_place_details", "get_route",
@@ -22,6 +32,9 @@ TOOLS = {
 FIRST = "openstreetmap:venue:node/101"
 SECOND = "openstreetmap:venue:node/102"
 THIRD = "openstreetmap:venue:node/103"
+FOURTH = "openstreetmap:venue:node/104"
+ORIGIN = "openstreetmap:venue:node/105"
+DESTINATION = "openstreetmap:venue:node/106"
 
 
 def feature(place_id: str, name: str, coordinates: list[float], category: str = "park") -> dict:
@@ -32,6 +45,33 @@ def feature(place_id: str, name: str, coordinates: list[float], category: str = 
 
 
 def fake_gateway(request: httpx.Request) -> httpx.Response:
+    if request.url.host == "overpass-api.de":
+        assert "Authorization" not in request.headers
+        query = parse_qs(request.content.decode())["data"][0]
+        elements = []
+        for kind, values in re.findall(r"(node|way|relation)\(id:([\d,]+)\);", query):
+            for value in values.split(","):
+                object_id = int(value)
+                tags = (
+                    {"leisure": "park"} if object_id == 101
+                    else {"leisure": "park"} if object_id == 102
+                    else {"tourism": "museum", "opening_hours": "Mo-Su 09:00-18:00"} if object_id == 103
+                    else {"historic": "monument"} if object_id == 104
+                    else {"tourism": "museum"} if object_id == 107
+                    else {"amenity": "cafe"} if object_id == 301
+                    else {"amenity": "university"} if object_id == 302
+                    else {"tourism": "attraction"}
+                )
+                elements.append({"type": kind, "id": object_id, "tags": tags})
+        return httpx.Response(200, json={"elements": elements})
+
+    if request.url.host == "nominatim.openstreetmap.org":
+        assert request.url.path == "/lookup"
+        assert request.url.params["format"] == "jsonv2"
+        assert request.url.params["extratags"] == "1"
+        assert "Authorization" not in request.headers
+        return httpx.Response(200, json=[])
+
     assert request.url.host == "api.heigit.org"
     assert request.headers["Authorization"] == "test-only"
     assert "api_key" not in request.url.params
@@ -43,10 +83,72 @@ def fake_gateway(request: httpx.Request) -> httpx.Response:
             return httpx.Response(429, json={"secret": "test-only"})
         if query == "missing":
             return httpx.Response(200, json={"features": []})
+        if query == "business-only":
+            return httpx.Response(200, json={"features": [
+                feature("openstreetmap:venue:node/301", "Test Cafe", [29.01, 40.99], "cafe"),
+                feature("openstreetmap:venue:node/302", "Test University", [29.02, 41.0], "university"),
+            ]})
+        if query == "many":
+            return httpx.Response(200, json={"features": [
+                feature(f"openstreetmap:venue:node/{200 + index}", f"Gezi Durağı {index}",
+                        [29.01 + index * 0.003, 40.99 + index * 0.002])
+                for index in range(1, 9)
+            ]})
+        if query == "few":
+            return httpx.Response(200, json={"features": [
+                feature(FIRST, "Test Parkı", [29.01, 40.99]),
+                feature(SECOND, "Test Bahçesi", [29.02, 41.0]),
+            ]})
+        if query.startswith("duplicate-"):
+            return httpx.Response(200, json={"features": [
+                feature(FIRST, "Tekil Test Parkı", [29.01, 40.99]),
+            ]})
+        if query == "origin address":
+            return httpx.Response(200, json={"features": [
+                feature(ORIGIN, "Test Başlangıç Noktası", [29.005, 40.985]),
+            ]})
+        if query == "end address":
+            return httpx.Response(200, json={"features": [
+                feature(DESTINATION, "Test Bitiş Noktası", [29.05, 41.02]),
+            ]})
+        if query == "Ümraniye":
+            return httpx.Response(200, json={"features": [
+                feature("openstreetmap:venue:node/999", "Ümraniye", [29.01, 40.99], "locality"),
+            ]})
+        if query == "Ümraniye park":
+            return httpx.Response(200, json={"features": [
+                feature(FIRST, "Test Parkı", [29.011, 40.991]),
+                feature(SECOND, "Test Bahçesi", [29.02, 41.0]),
+                feature("openstreetmap:venue:node/999", "Uzak İlçe Parkı", [29.3, 41.3]),
+            ]})
+        if query.endswith("sanat galerisi"):
+            return httpx.Response(200, json={"features": [
+                feature(THIRD, "Test Sanat Galerisi", [29.03, 41.01], "gallery"),
+            ]})
+        if query == "origin duplicate":
+            return httpx.Response(200, json={"features": [
+                feature(ORIGIN, "Test Başlangıç Noktası", [29.005, 40.985]),
+                feature("openstreetmap:venue:node/201", "Gezi Durağı 1", [29.013, 40.992]),
+                feature("openstreetmap:venue:node/202", "Gezi Durağı 2", [29.016, 40.994]),
+                feature("openstreetmap:venue:node/203", "Gezi Durağı 3", [29.019, 40.996]),
+            ]})
+        if query.startswith("full"):
+            return httpx.Response(200, json={"features": [
+                feature(FIRST, "Doğrulanmış Test Parkı", [29.01, 40.99]),
+                feature(SECOND, "Doğrulanmış Test Bahçesi", [29.02, 41.0]),
+                feature(THIRD, "Doğrulanmış Test Meydanı", [29.03, 41.01]),
+            ]})
+        if query == "replan":
+            return httpx.Response(200, json={"features": [
+                feature(FIRST, "Test Parkı", [29.01, 40.99]),
+                feature("openstreetmap:venue:node/107", "Test Müzesi", [29.02, 41.0], "museum"),
+                feature(THIRD, "Alternatif Müze", [29.03, 41.01], "museum"),
+            ]})
         if query == "route retry":
             return httpx.Response(200, json={"features": [
                 feature(SECOND, "Rota erişimi olmayan test durağı", [29.04, 41.0]),
                 feature(THIRD, "Rota alternatifi", [29.03, 41.0]),
+                feature(FOURTH, "İkinci rota alternatifi", [29.025, 41.0]),
             ]})
         if query == "address":
             assert "layers" not in request.url.params
@@ -61,10 +163,8 @@ def fake_gateway(request: httpx.Request) -> httpx.Response:
     assert request.method == "POST"
     assert request.url.path == "/openrouteservice/v2/directions/foot-walking/geojson"
     body = json.loads(request.content)
-    assert body["coordinates"][0] == [29.01, 40.99]
     if body["coordinates"][1] == [29.04, 41.0]:
         return httpx.Response(404, json={"error": "test route is unavailable"})
-    assert body["coordinates"][1] in ([29.02, 41.0], [29.03, 41.0])
     return httpx.Response(200, json={"features": [{
         "geometry": {"type": "LineString", "coordinates": body["coordinates"]},
         "properties": {"summary": {"distance": 1500, "duration": 1140}},
@@ -74,7 +174,10 @@ def fake_gateway(request: httpx.Request) -> httpx.Response:
 @asynccontextmanager
 async def client(*, mocked: bool = True):
     args = [str(Path(__file__).resolve()), "--fixture-server"] if mocked else ["-m", "app.mcp_server"]
-    params = StdioServerParameters(command=sys.executable, args=args, env={"ORS_API_KEY": ""})
+    params = StdioServerParameters(
+        command=sys.executable, args=args,
+        env={"ORS_API_KEY": "", "PYTHONPATH": str(Path(__file__).resolve().parents[1])},
+    )
     async with stdio_client(params) as (incoming, outgoing), ClientSession(incoming, outgoing) as session:
         await session.initialize()
         yield session
@@ -118,6 +221,7 @@ class MCPToolsTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(results["geocode_location"]["candidates"][0]["coordinate"]["longitude"], 29.01)
             self.assertEqual(len(results["geocode_location"]["candidates"]), 1)
             self.assertEqual(results["get_place_details"]["category"]["value"], "park")
+            self.assertEqual(results["search_places"]["osm_metadata_status"], "available")
             self.assertEqual(results["get_place_details"]["visit_minutes"]["status"], "estimated")
             self.assertEqual(results["get_place_details"]["visit_minutes"]["value"], 30)
             for key in ("opening_hours", "admission_fee"):
@@ -129,6 +233,18 @@ class MCPToolsTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(results["validate_itinerary"]["status"], "unknown")
             self.assertEqual(results["find_alternatives"]["status"], "requires_validation")
             self.assertEqual([p["place_id"] for p in results["find_alternatives"]["candidates"]], [SECOND])
+
+    async def test_place_details_use_osm_hours_when_supported(self):
+        async with client() as session:
+            result = await session.call_tool("get_place_details", {
+                "place_id": THIRD, "lookup_query": "route retry",
+            })
+        self.assertFalse(result.isError, result.content)
+        details = result.structuredContent
+        self.assertEqual(details["category"]["status"], "known")
+        self.assertEqual(details["category"]["value"], "museum")
+        self.assertEqual(details["opening_hours"]["status"], "known")
+        self.assertEqual(len(details["opening_hours"]["value"]), 7)
 
     async def test_protocol_errors_and_empty_result(self):
         async with client() as session:
@@ -157,6 +273,126 @@ class MCPToolsTest(unittest.IsolatedAsyncioTestCase):
 
 
 class ProviderTest(unittest.IsolatedAsyncioTestCase):
+    async def test_overpass_batch_enriches_categories_and_caches_results(self):
+        requests = []
+
+        def handler(request):
+            requests.append(request)
+            return httpx.Response(200, json={"elements": [
+                {"type": "node", "id": 101, "tags": {"tourism": "museum", "opening_hours": "Mo-Su 09:00-18:00"}}
+            ]})
+
+        place = PlaceCandidate.model_validate({
+            "place_id": "openstreetmap:venue:node/101", "name": "Test Museum",
+            "coordinate": {"longitude": 29.0, "latitude": 41.0},
+            "source": {"provider": "heigit-pelias", "url": "https://example.test", "attribution": "test",
+                       "retrieved_at": datetime.now(UTC)},
+        })
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+            overpass = OpenStreetMap(http)
+            first, status = await overpass.tags_for([place])
+            second, cached_status = await overpass.tags_for([place])
+        self.assertEqual(status, "available")
+        self.assertEqual(cached_status, "available")
+        self.assertEqual(first["openstreetmap:venue:node/101"]["tourism"], "museum")
+        self.assertEqual(second, first)
+        self.assertEqual(len(requests), 1)
+        self.assertNotIn("Authorization", requests[0].headers)
+
+    async def test_overpass_failure_is_sanitized_and_not_retried(self):
+        requests = []
+        private_body = "PRIVATE_UPSTREAM_BODY"
+
+        def handler(request):
+            requests.append(request)
+            return httpx.Response(503, text=private_body)
+
+        place = PlaceCandidate.model_validate({
+            "place_id": "openstreetmap:venue:node/101", "name": "Test",
+            "coordinate": {"longitude": 29.0, "latitude": 41.0},
+            "source": {"provider": "heigit-pelias", "url": "https://example.test", "attribution": "test",
+                       "retrieved_at": datetime.now(UTC)},
+        })
+        with TemporaryDirectory() as cache_dir:
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+                overpass = OpenStreetMap(
+                    http, nominatim_cache_path=Path(cache_dir) / "osm-cache.sqlite3",
+                )
+                with self.assertLogs("app.travel.osm", level="WARNING") as captured:
+                    first, status = await overpass.tags_for([place])
+                    second, cached_status = await overpass.tags_for([place])
+        self.assertEqual(first, {})
+        self.assertEqual(second, {})
+        self.assertEqual(status, "unavailable")
+        self.assertEqual(cached_status, "unavailable")
+        self.assertEqual([request.url.host for request in requests], [
+            "overpass-api.de", "nominatim.openstreetmap.org",
+        ])
+        self.assertNotIn(private_body, "\n".join(captured.output))
+
+    async def test_nominatim_lookup_enriches_osm_metadata_after_overpass_failure(self):
+        requests = []
+
+        def handler(request):
+            requests.append(request)
+            if request.url.host == "overpass-api.de":
+                return httpx.Response(502, text="private Overpass response")
+            return httpx.Response(200, json=[{
+                "osm_type": "node",
+                "osm_id": 101,
+                "category": "leisure",
+                "type": "park",
+                "extratags": {"opening_hours": "Mo-Su 09:00-18:00", "fee": "no"},
+            }])
+
+        place = PlaceCandidate.model_validate({
+            "place_id": "openstreetmap:venue:node/101", "name": "Test Park",
+            "coordinate": {"longitude": 29.0, "latitude": 41.0},
+            "source": {"provider": "heigit-pelias", "url": "https://example.test", "attribution": "test",
+                       "retrieved_at": datetime.now(UTC)},
+        })
+        with TemporaryDirectory() as cache_dir:
+            cache_path = Path(cache_dir) / "osm-cache.sqlite3"
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+                osm = OpenStreetMap(http, nominatim_cache_path=cache_path)
+                tags, status = await osm.tags_for([place])
+                persistent_tags, persistent_status = await OpenStreetMap(
+                    http, nominatim_cache_path=cache_path,
+                ).tags_for([place])
+
+        self.assertEqual(status, "available")
+        self.assertEqual(persistent_status, "available")
+        self.assertEqual(persistent_tags, tags)
+        self.assertEqual(tags[place.place_id]["leisure"], "park")
+        self.assertEqual(tags[place.place_id]["opening_hours"], "Mo-Su 09:00-18:00")
+        self.assertEqual(tags[place.place_id]["fee"], "no")
+        lookup = requests[1]
+        self.assertEqual(lookup.url.params["osm_ids"], "N101")
+        self.assertIn("IstanbulMikroGeziPlanlayicisi", lookup.headers["User-Agent"])
+        self.assertNotIn("Authorization", lookup.headers)
+        self.assertEqual(sum(request.url.host == "nominatim.openstreetmap.org" for request in requests), 1)
+
+    def test_osm_category_filter_and_opening_hours_subset(self):
+        categories = categories_from_tags({"historic": "monument", "tourism": "museum"})
+        self.assertIn("historic", categories)
+        self.assertIn("museum", categories)
+        attraction = PlaceCandidate.model_validate({
+            "place_id": "openstreetmap:venue:node/1", "name": "Museum",
+            "coordinate": {"longitude": 29.0, "latitude": 41.0}, "categories": categories,
+            "source": {"provider": "test", "url": "https://example.test", "attribution": "test",
+                       "retrieved_at": datetime.now(UTC)},
+        })
+        business = attraction.model_copy(update={"categories": ["amenity=cafe", "cafe"]})
+        self.assertTrue(is_visit_worthy(attraction))
+        self.assertFalse(is_visit_worthy(business))
+        self.assertTrue(matches_category_preference(["Müze"], categories))
+        self.assertTrue(matches_category_preference(["tarihi yapilar"], ["historic=monument"]))
+        self.assertFalse(matches_category_preference(["müze"], ["amenity=cafe", "cafe"]))
+        hours = parse_opening_hours("Mo-Fr 09:00-17:00; Sa,Su 10:00-18:00")
+        self.assertEqual(len(hours), 7)
+        self.assertIsNone(parse_opening_hours("Mo-Fr 09:00-17:00; PH off"))
+        self.assertEqual(len(parse_opening_hours("24/7")), 7)
+
     async def test_retry_then_success(self):
         attempts = 0
 
@@ -201,8 +437,8 @@ class ProviderTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(attempts, 2)
 
 
-def fixture_details(candidate, engine):
-    result = place_details(candidate, engine)
+def fixture_details(candidate, engine, **kwargs):
+    result = place_details(candidate, engine, **kwargs)
     if candidate.name.startswith("Doğrulanmış"):
         result.opening_hours.status = "known"
         result.opening_hours.source = "https://example.test/hours"

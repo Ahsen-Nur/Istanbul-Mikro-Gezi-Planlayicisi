@@ -48,6 +48,9 @@ class Place(Base):
     admission_fee: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     admission_fee_source: Mapped[str | None] = mapped_column(Text)
     admission_fee_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    wheelchair_accessible: Mapped[bool | None] = mapped_column()
+    wheelchair_accessible_source: Mapped[str | None] = mapped_column(Text)
+    wheelchair_accessible_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Plan(Base):

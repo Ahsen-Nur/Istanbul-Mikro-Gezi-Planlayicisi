@@ -1,0 +1,623 @@
+<!DOCTYPE html><html lang="tr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rota Sonuçları — İstanbul Mikro</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#1F6E43',
+        'on-success': '#FFFFFF',
+        'success-container': '#E3F2E8',
+        'on-success-container': '#0B3B20',
+        'warning': '#9A5B13',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FDF1E0',
+        'on-warning-container': '#5A3204',
+        'light-primary': '#1B4332',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E6EFEA',
+        'light-on-primary-container': '#0E3727',
+        'light-secondary': '#A13F26',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFEDE9',
+        'light-on-secondary-container': '#741F08',
+        'light-tertiary': '#401B1B',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#F5E6E5',
+        'light-on-tertiary-container': '#401B1B',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FBF9F5',
+        'light-on-background': '#1B1C1A',
+        'light-surface': '#FBF9F5',
+        'light-surface-dim': '#EAE8E4',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F5F3EF',
+        'light-surface-container': '#EFEEEA',
+        'light-surface-container-high': '#EAE8E4',
+        'light-surface-container-highest': '#E4E2DE',
+        'light-on-surface': '#1B1C1A',
+        'light-surface-variant': '#DDE4DE',
+        'light-on-surface-variant': '#414844',
+        'light-outline': '#717973',
+        'light-outline-variant': '#D5D4CE',
+        'light-inverse-surface': '#1B1C1A',
+        'light-inverse-on-surface': '#F5F3EF',
+        'light-inverse-primary': '#A5D0B9',
+        'light-shadow': '#000000',
+        'light-scrim': '#0E1A14',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Playfair Display"', 'sans-serif'],
+        'headline': ['"Playfair Display"', 'sans-serif'],
+        'title': ['"Raleway"', 'sans-serif'],
+        'body': ['"Raleway"', 'sans-serif'],
+        'label': ['"Raleway"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['52px', { lineHeight: '58px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'headline-md': ['26px', { lineHeight: '32px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&amp;family=Raleway:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body min-h-[1024px] flex flex-col antialiased" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Shared App Header -->
+  <header class="sticky top-0 z-40 bg-light-surface-container-lowest border-b border-light-outline-variant">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <a href="../ana-sayfa/AnaSayfa.html" class="flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded">
+        <span class="w-9 h-9 rounded bg-light-primary text-light-on-primary flex items-center justify-center">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">explore</span>
+        </span>
+        <span class="font-headline text-title-lg text-light-on-surface tracking-tight" data-design-text-token="title-lg">İstanbul Mikro</span>
+      </a>
+
+      <nav aria-label="Ana menü" class="hidden md:flex items-center gap-1">
+        <a href="../rota-planlama/RotaPlanlama.html" class="px-4 py-2 rounded font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">Planlayıcı</a>
+        <a href="../rotalarim/Rotalarim.html" class="px-4 py-2 rounded font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">Rotalarım</a>
+        <a href="../favoriler/Favoriler.html" class="px-4 py-2 rounded font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">Favoriler</a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <button type="button" aria-label="Kullanıcı profili: Elif Demir" class="inline-flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full border border-light-outline-variant bg-light-surface-container-low hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+          <span class="w-7 h-7 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center font-label text-label-md">ED</span>
+          <span class="hidden sm:inline font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Elif Demir</span>
+        </button>
+        <button type="button" id="mobile-menu-btn" aria-label="Menüyü aç" aria-expanded="false" class="md:hidden inline-flex items-center justify-center w-10 h-10 rounded border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+          <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+        </button>
+      </div>
+    </div>
+
+    <nav id="mobile-nav" aria-label="Mobil menü" class="hidden md:hidden border-t border-light-outline-variant bg-light-surface-container-lowest px-4 py-3 flex-col gap-1">
+      <a href="../rota-planlama/RotaPlanlama.html" class="px-3 py-2.5 rounded font-label text-label-lg text-light-on-surface hover:bg-light-surface-container-low">Planlayıcı</a>
+      <a href="../rotalarim/Rotalarim.html" class="px-3 py-2.5 rounded font-label text-label-lg text-light-on-surface hover:bg-light-surface-container-low">Rotalarım</a>
+      <a href="../favoriler/Favoriler.html" class="px-3 py-2.5 rounded font-label text-label-lg text-light-on-surface hover:bg-light-surface-container-low">Favoriler</a>
+    </nav>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex flex-col gap-6">
+
+    <!-- Top Route Summary Bar (Dynamic API-backed metrics) -->
+    <section aria-label="Rota özeti" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-5 flex flex-col gap-4">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex flex-col gap-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-md" data-design-text-token="label-md">
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">verified</span>
+              Rota durumu: Hazır ve doğrulandı
+            </span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant">Mimari · Tarih · Sahil</span>
+          </div>
+          <h1 class="font-headline text-headline-lg-mobile sm:text-headline-md text-light-on-surface" data-design-text-token="headline-md">
+            Karaköy&#39;den Boğaz Kıyısına Mimari Yürüyüş
+          </h1>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" id="save-route-btn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface font-label text-label-md hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">bookmark_add</span>
+            <span data-design-text-token="label-md">Rotayı kaydet</span>
+          </button>
+          <a href="../rota-planlama/RotaPlanlama.html" class="inline-flex items-center gap-2 px-4 py-2.5 rounded bg-light-primary text-light-on-primary font-label text-label-md hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-opacity duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">tune</span>
+            <span data-design-text-token="label-md">Kriterleri düzenle</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Structured Route Metrics -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-light-outline-variant">
+        <div class="p-3 rounded bg-light-surface-container-low flex flex-col gap-0.5">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">İstenen / Bulunan durak</span>
+          <span class="font-mono text-title-md text-light-on-surface tabular-nums">6 / 6 durak</span>
+        </div>
+        <div class="p-3 rounded bg-light-surface-container-low flex flex-col gap-0.5">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Toplam yürüyüş süresi</span>
+          <span class="font-mono text-title-md text-light-on-surface tabular-nums">~32 dk <span class="text-body-sm text-warning font-body">(Tahmini)</span></span>
+        </div>
+        <div class="p-3 rounded bg-light-surface-container-low flex flex-col gap-0.5">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Toplam mesafe</span>
+          <span class="font-mono text-title-md text-light-on-surface tabular-nums">2,35 km</span>
+        </div>
+        <div class="p-3 rounded bg-light-surface-container-low flex flex-col gap-0.5">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Rota kaynağı</span>
+          <span class="font-body text-body-md text-light-on-surface">Gerçek yaya ağı</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Split Layout: Left Stop List + Right Interactive Geographic Map -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left: Stop List (5 columns on desktop) -->
+      <section aria-label="Rota durakları" class="lg:col-span-5 flex flex-col gap-4 order-2 lg:order-1">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Durak Listesi</h2>
+          <span class="font-body text-body-sm text-light-on-surface-variant">Haritada görmek için durağa tıkla</span>
+        </div>
+
+        <div id="stops-list" class="flex flex-col gap-3">
+          <!-- Stop 1 (Start) -->
+          <article role="button" tabindex="0" data-stop-id="1" class="stop-card rounded-md border-2 border-light-primary bg-light-primary-container/40 p-4 flex flex-col gap-3 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+            <div class="flex gap-3.5 items-start">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBQUt-ZRi3CK2X4RxyX1dGr5dbykmSN5z-eWkFfoVvlpGFM3YQoO32QPV_Vyz4mbCWkUXrJgQbJnOy12sL-6kOPA8oQ73fCSSpWammXCM5I0tWaDabnA1aPW0rGVT05Kbo6fgyfa37zHj4kKeq4AWRPm6zwagTKNN0JyedP5bzug4zezC4uzxAghNHwsy5L4h6mYuSg3AUm10yWSGc0dcJEvk2JarFP0sedlHr9DeeCp2_naRDOZ3S1BiOy" alt="Karaköy Vapur İskelesi" class="w-20 h-20 rounded object-cover shrink-0">
+              <div class="flex-1 min-w-0 flex flex-col gap-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-md">Başlangıç · 1</span>
+                  <span class="inline-flex items-center gap-1 font-label text-label-md text-success">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">check_circle</span>Doğrulandı
+                  </span>
+                </div>
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Karaköy Vapur İskelesi</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant">Kemankeş Karamustafa Paşa, Rıhtım Cd. · Beyoğlu</p>
+              </div>
+            </div>
+            <p class="font-body text-body-md text-light-on-surface-variant text-pretty">Boğaz ve Haliç girişine bakan tarihi iskele meydanı; yürüyüşün kıyı başlangıç noktası.</p>
+            <div class="pt-2.5 border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-2 font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+              <span>Ziyaret: ~10 dk (Tahmini)</span>
+              <span class="text-light-primary font-semibold">Sonraki durak: 380 m · ~6 dk →</span>
+            </div>
+          </article>
+
+          <!-- Stop 2 -->
+          <article role="button" tabindex="0" data-stop-id="2" class="stop-card rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-4 flex flex-col gap-3 cursor-pointer hover:border-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+            <div class="flex gap-3.5 items-start">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCFyI-3uOWy1JqDbl8vlEBplje8LqIHUkQbW2Aab237WlZFIj9bXT7i4UBXoZUyQ-_8rmDf18uig831N0JwT8XOY7DfT7Y-tE6elwcz93mFACV_v7OlS0jVGvDiWBm4s9hwBZ-4PEnV3__fvp7m7olQhxc_LPzAA5Y68AVMa-m9SFGMitBDPzmjp3doR7HY13aLf2IdFJfNcXlKxNRAldjDJpecf26kuf0v4GxCmPekl2fbqur1xyjowB_2yQ0" alt="Kamondo Merdivenleri" class="w-20 h-20 rounded object-cover shrink-0">
+              <div class="flex-1 min-w-0 flex flex-col gap-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-surface-container text-light-on-surface font-label text-label-md">2. Durak</span>
+                  <span class="inline-flex items-center gap-1 font-label text-label-md text-warning">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">info</span>Kısmi bilgi
+                  </span>
+                </div>
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Kamondo Merdivenleri</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant">Bereketzade, Bankalar Cd. · Beyoğlu</p>
+              </div>
+            </div>
+            <p class="font-body text-body-md text-light-on-surface-variant text-pretty">1870&#39;lerden kalma Neo-Barok ve Art Nouveau kıvrımlı taş merdiven; Voyvoda Caddesi ile Galata yokuşunu bağlar.</p>
+            <div class="pt-2.5 border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-2 font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+              <span class="text-warning">Ziyaret süresi: Bilgi eksik</span>
+              <span class="text-light-primary font-semibold">Sonraki durak: 160 m · ~2 dk →</span>
+            </div>
+          </article>
+
+          <!-- Stop 3 -->
+          <article role="button" tabindex="0" data-stop-id="3" class="stop-card rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-4 flex flex-col gap-3 cursor-pointer hover:border-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+            <div class="flex gap-3.5 items-start">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCP-jebKB7lctNr0ZM5ZeLtSC-96ysPXkeaqG7f3vqc0AtWMlDN3iNNFxPK9tFHu1mixbsLdOcPtD8LfVbYeI3Ii58EmzSENBM317M6KP2UIK4LRlyBFu-ygab3an7Et7Y8dzQneYR7vDDneCOKsQj1Zy-mCdnoZCixeXH90ORYFp4aLxGueSHo1rb27h5Q7-jL8Dr55d8ShHY9ntDHDUsuYTWNTe9KOcQlAvq6FmINqiNzW_kvmANznMI" alt="SALT Galata" class="w-20 h-20 rounded object-cover shrink-0">
+              <div class="flex-1 min-w-0 flex flex-col gap-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-surface-container text-light-on-surface font-label text-label-md">3. Durak</span>
+                  <span class="inline-flex items-center gap-1 font-label text-label-md text-success">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">check_circle</span>Doğrulandı
+                  </span>
+                </div>
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">SALT Galata</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant">Azapkapı, Bankalar Cd. No:11 · Beyoğlu</p>
+              </div>
+            </div>
+            <p class="font-body text-body-md text-light-on-surface-variant text-pretty">Alexandre Vallaury imzalı eski Osmanlı Bankası binası; sergi salonları ve tarihi kütüphanesiyle mimari odak noktası.</p>
+            <div class="pt-2.5 border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-2 font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+              <span>Ziyaret: ~35 dk (Tahmini)</span>
+              <span class="text-light-primary font-semibold">Sonraki durak: 420 m · ~7 dk →</span>
+            </div>
+          </article>
+
+          <!-- Stop 4 -->
+          <article role="button" tabindex="0" data-stop-id="4" class="stop-card rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-4 flex flex-col gap-3 cursor-pointer hover:border-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+            <div class="flex gap-3.5 items-start">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAqhUJywM95jkSTdDTiOCU2xpUNQS6h4oxNyE3PVONw6j_xpm0CL4xsSxd0I_mu80lvGzJyssFgkzGgQPGoaSb_tvdkxKkbk5z7JiSvgT9UHnkMZshZShg5gPidG96-UADlrrcuUodllHneuWuPNSYaiL9gx7otMzE9J8t--LJwTQWHUbNhHCBeqcoX5oQsnKVDq-JtFVZiS6Pm6EbKgb7WZlUhWU2DI-wVUqtG2SNJ9KXW2P0lnCn0PUk" alt="Galata Kulesi ve Meydanı" class="w-20 h-20 rounded object-cover shrink-0">
+              <div class="flex-1 min-w-0 flex flex-col gap-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-surface-container text-light-on-surface font-label text-label-md">4. Durak</span>
+                  <span class="inline-flex items-center gap-1 font-label text-label-md text-success">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">check_circle</span>Doğrulandı
+                  </span>
+                </div>
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Galata Kulesi Çevresi</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant">Bereketzade, Büyük Hendek Cd. · Beyoğlu</p>
+              </div>
+            </div>
+            <p class="font-body text-body-md text-light-on-surface-variant text-pretty">Ceneviz dönemi kule silüeti ve çevresindeki 19. yüzyıl taş apartman cepheleriyle meydan dokusu.</p>
+            <div class="pt-2.5 border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-2 font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+              <span>Ziyaret: ~20 dk (Tahmini)</span>
+              <span class="text-light-primary font-semibold">Sonraki durak: 760 m · ~10 dk →</span>
+            </div>
+          </article>
+
+          <!-- Stop 5 -->
+          <article role="button" tabindex="0" data-stop-id="5" class="stop-card rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-4 flex flex-col gap-3 cursor-pointer hover:border-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+            <div class="flex gap-3.5 items-start">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDXEo7T8cY5Hf-rJ3PLBVz8n-JNBqB6YI-d54HmQ_byVq5-V0T-N58bbxdVfLTg-HQx1KUUrBltYv5LeIt06aZ9yFzzCTzFPgUkAOi4S3NlYejKvzyvlip2T1t9JJcBBUfRi_v4Vt_-3NBKaaer4Bfu9pz5amB4YVFcdOvGsFa2xg2pLzDpHY2_U4V4hhQw37xfxBHf3HTJkBNv1xgNRMWxJT0JGhY2lDcNDkZZdGSDBP86UL29U8frWek6rg" alt="Kılıç Ali Paşa Camii" class="w-20 h-20 rounded object-cover shrink-0">
+              <div class="flex-1 min-w-0 flex flex-col gap-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-surface-container text-light-on-surface font-label text-label-md">5. Durak</span>
+                  <span class="inline-flex items-center gap-1 font-label text-label-md text-warning">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">help</span>Doğrulanmadı
+                  </span>
+                </div>
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Kılıç Ali Paşa Külliyesi</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant">Kemankeş, Kemeraltı Cd. · Tophane</p>
+              </div>
+            </div>
+            <p class="font-body text-body-md text-light-on-surface-variant text-pretty">Mimar Sinan&#39;ın 1580 tarihli eseri; merkezi kubbe planı ve sakin avlusuyla Tophane meydanının kalbi.</p>
+            <div class="pt-2.5 border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-2 font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+              <span class="text-warning">Avlu saatleri: Doğrulanmadı</span>
+              <span class="text-light-primary font-semibold">Sonraki durak: 310 m · ~4 dk →</span>
+            </div>
+          </article>
+
+          <!-- Stop 6 (End) -->
+          <article role="button" tabindex="0" data-stop-id="6" class="stop-card rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-4 flex flex-col gap-3 cursor-pointer hover:border-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+            <div class="flex gap-3.5 items-start">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrARbx5bya7vjfhcJ4NMzhbnHDGlh8yNclKzAPc6kPMi2uayrqF0a93NiJ_bUItHtTxpFOHfdMVlxFTGkTU8jGx9FLJuzJ0e5xNu6tkb1Z_pBGsfhfiHNeq9j0GXeD-_QH7VEe4R4tUgbZWWPgGnxYYpuw7_mHE2XZ018PwsoMTXHbSzYH75QUEX3w0zM031DDhfmySuwbWDZ5W4EENQvPsh10bwgB4CQD10JDBYoSCABSxxxKz1DZ7sufhBWI8" alt="İstanbul Modern ve Tophane Sahili" class="w-20 h-20 rounded object-cover shrink-0">
+              <div class="flex-1 min-w-0 flex flex-col gap-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-secondary text-light-on-secondary font-label text-label-md">Bitiş · 6</span>
+                  <span class="inline-flex items-center gap-1 font-label text-label-md text-success">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">check_circle</span>Doğrulandı
+                  </span>
+                </div>
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Tophane Sahil &amp; İstanbul Modern</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant">Kılıçali Paşa, Tophane İskele Cd. · Beyoğlu</p>
+              </div>
+            </div>
+            <p class="font-body text-body-md text-light-on-surface-variant text-pretty">Boğaz kıyısında Renzo Piano imzalı müze binası ve deniz kenarı yürüyüş terası; rotanın sakin bitiş noktası.</p>
+            <div class="pt-2.5 border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-2 font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+              <span>Ziyaret: ~45 dk (Tahmini)</span>
+              <span class="text-light-secondary font-semibold">Rota bitiş noktası</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Right: Real Geographic Cartography Map Panel (7 columns on desktop, sticky) -->
+      <section aria-label="İnteraktif rota haritası" class="lg:col-span-7 lg:sticky lg:top-20 order-1 lg:order-2 flex flex-col gap-3">
+        <div class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest overflow-hidden flex flex-col">
+          <!-- Map Top Toolbar -->
+          <div class="px-4 py-3 border-b border-light-outline-variant bg-light-surface-container-low flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-light-primary text-title-md" aria-hidden="true">map</span>
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Karaköy – Galata – Tophane Yürüyüş Ağı</span>
+            </div>
+            <div class="flex items-center gap-3 font-label text-label-md text-light-on-surface-variant">
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-light-primary inline-block"></span>Başlangıç</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-light-secondary inline-block"></span>Bitiş</span>
+            </div>
+          </div>
+
+          <!-- Geographic Map Viewport (OSM-styled Karaköy/Galata/Tophane street & coastline cartography) -->
+          <div id="map-viewport" class="relative w-full h-[440px] sm:h-[580px] lg:h-[640px] overflow-hidden bg-light-surface-container-high select-none cursor-grab active:cursor-grabbing">
+            <svg id="istanbul-map-svg" viewBox="0 0 900 700" class="w-full h-full transition-transform duration-surface-enter origin-center" role="img" aria-label="Karaköy, Galata ve Tophane gerçek sokak ağı ve rota haritası">
+              <!-- Water: Bosphorus & Golden Horn (Haliç) -->
+              <rect x="0" y="0" width="900" height="700" fill="#D4E3EA"></rect>
+              <!-- Ferry routes on water -->
+              <path d="M 190 540 Q 250 610 380 680" stroke="#9AB8C7" stroke-width="1.5" stroke-dasharray="6 5" fill="none"></path>
+              <path d="M 225 535 Q 420 570 690 610" stroke="#9AB8C7" stroke-width="1.5" stroke-dasharray="6 5" fill="none"></path>
+
+              <!-- Landmass: Beyoğlu / Karaköy / Galata / Tophane Coastline -->
+              <path d="M -20 -20 L 920 -20 L 920 340 C 860 365, 810 395, 760 420 C 700 450, 620 475, 530 490 C 440 505, 340 515, 250 520 C 175 524, 120 512, 60 470 C 20 442, -10 410, -20 380 Z" fill="#F4F1EA" stroke="#C5BEB0" stroke-width="2"></path>
+
+              <!-- Urban City Blocks (subtle OSM landuse shading) -->
+              <polygon points="80,180 230,170 235,280 95,295" fill="#ECE7DC"></polygon>
+              <polygon points="255,160 410,150 420,255 265,270" fill="#ECE7DC"></polygon>
+              <polygon points="440,145 610,130 620,245 450,260" fill="#ECE7DC"></polygon>
+              <polygon points="110,320 270,305 280,415 120,435" fill="#ECE7DC"></polygon>
+              <polygon points="295,295 455,280 465,395 305,410" fill="#ECE7DC"></polygon>
+              <polygon points="490,285 675,265 690,375 505,395" fill="#ECE7DC"></polygon>
+
+              <!-- Parks & Squares -->
+              <polygon points="560,395 660,382 672,440 572,455" fill="#D5E4CE" stroke="#B6CEAC" stroke-width="1"></polygon>
+              <circle cx="385" cy="195" r="24" fill="#E3DFD3" stroke="#C8C1B2" stroke-width="1"></circle>
+              <text x="615" y="422" font-family="Raleway, sans-serif" font-size="11" fill="#3D5A3C" text-anchor="middle" font-weight="600">Tophane Parkı</text>
+
+              <!-- Secondary Streets Network -->
+              <g stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                <path d="M 40 240 L 340 215 L 540 195 L 820 155"></path>
+                <path d="M 140 110 L 185 330 L 205 518"></path>
+                <path d="M 320 90 L 365 240 L 395 475"></path>
+                <path d="M 520 80 L 555 260 L 575 465"></path>
+                <path d="M 710 60 L 745 250 L 765 415"></path>
+                <path d="M 180 375 L 480 350 L 750 315"></path>
+                <path d="M 270 215 L 285 365"></path>
+                <path d="M 465 205 L 495 350"></path>
+              </g>
+              <g stroke="#D9D3C7" stroke-width="1" stroke-linecap="round" fill="none">
+                <path d="M 40 240 L 340 215 L 540 195 L 820 155"></path>
+                <path d="M 140 110 L 185 330 L 205 518"></path>
+                <path d="M 320 90 L 365 240 L 395 475"></path>
+                <path d="M 520 80 L 555 260 L 575 465"></path>
+              </g>
+
+              <!-- Major Arterials (Bankalar Cd., Kemeraltı Cd., Meclis-i Mebusan Cd., Tersane Cd.) -->
+              <g stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                <!-- Tersane & Kemeraltı Cd. -->
+                <path d="M 20 355 L 210 345 L 460 325 L 700 285 L 890 240"></path>
+                <!-- Bankalar Cd. -->
+                <path d="M 65 435 L 180 390 L 285 365 L 365 340"></path>
+                <!-- Rıhtım / Sahil Cd. -->
+                <path d="M 190 505 L 390 485 L 590 462 L 775 405"></path>
+              </g>
+              <g stroke="#F8E2B0" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                <path d="M 20 355 L 210 345 L 460 325 L 700 285 L 890 240"></path>
+                <path d="M 65 435 L 180 390 L 285 365 L 365 340"></path>
+                <path d="M 190 505 L 390 485 L 590 462 L 775 405"></path>
+              </g>
+
+              <!-- Street & District Labels (Authentic OSM Typography) -->
+              <text x="150" y="150" font-family="Raleway, sans-serif" font-size="13" fill="#5E615C" font-weight="700" letter-spacing="1.5">GALATA</text>
+              <text x="260" y="455" font-family="Raleway, sans-serif" font-size="13" fill="#5E615C" font-weight="700" letter-spacing="1.5">KARAKÖY</text>
+              <text x="610" y="340" font-family="Raleway, sans-serif" font-size="13" fill="#5E615C" font-weight="700" letter-spacing="1.5">TOPHANE</text>
+              <text x="795" y="215" font-family="Raleway, sans-serif" font-size="12" fill="#5E615C" font-weight="700" letter-spacing="1.5">FINDIKLI</text>
+              <text x="480" y="610" font-family="Playfair Display, serif" font-size="16" fill="#4E7385" font-style="italic">İstanbul Boğazı</text>
+              <text x="85" y="575" font-family="Playfair Display, serif" font-size="14" fill="#4E7385" font-style="italic">Haliç</text>
+
+              <text x="235" y="388" font-family="Raleway, sans-serif" font-size="10" fill="#6E6A61" transform="rotate(-14 235 388)">Bankalar Cd.</text>
+              <text x="485" y="328" font-family="Raleway, sans-serif" font-size="10" fill="#6E6A61" transform="rotate(-8 485 328)">Kemeraltı Cd.</text>
+              <text x="455" y="483" font-family="Raleway, sans-serif" font-size="10" fill="#6E6A61" transform="rotate(-7 455 483)">Tophane İskele Cd.</text>
+
+              <!-- Street-Following Walking Route Polyline (Follows actual streets, NO straight lines!) -->
+              <path d="M 205 512 L 200 450 L 185 390 L 250 374 L 270 335 L 270 315 L 285 365 L 245 375 L 330 352 L 352 240 L 385 195 L 430 220 L 475 295 L 555 290 L 568 380 L 580 455 L 705 425" stroke="#1B4332" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"></path>
+              <path d="M 205 512 L 200 450 L 185 390 L 250 374 L 270 335 L 270 315 L 285 365 L 245 375 L 330 352 L 352 240 L 385 195 L 430 220 L 475 295 L 555 290 L 568 380 L 580 455 L 705 425" stroke="#FFFFFF" stroke-width="1.5" stroke-dasharray="5 6" stroke-linecap="round" fill="none"></path>
+
+              <!-- Interactive Stop Markers -->
+              <!-- Marker 1: Start (Karaköy İskelesi) -->
+              <g class="map-marker cursor-pointer" data-marker-id="1" transform="translate(205, 512)" tabindex="0" role="button" aria-label="1. Durak: Karaköy Vapur İskelesi">
+                <circle r="19" fill="#1B4332" opacity="0.2" class="marker-halo"></circle>
+                <circle r="14" fill="#1B4332" stroke="#FFFFFF" stroke-width="2.5"></circle>
+                <text y="4.5" text-anchor="middle" fill="#FFFFFF" font-family="Red Hat Mono, monospace" font-size="12" font-weight="700">1</text>
+              </g>
+
+              <!-- Marker 2: Kamondo Merdivenleri -->
+              <g class="map-marker cursor-pointer" data-marker-id="2" transform="translate(270, 315)" tabindex="0" role="button" aria-label="2. Durak: Kamondo Merdivenleri">
+                <circle r="19" fill="#1B4332" opacity="0" class="marker-halo"></circle>
+                <circle r="13" fill="#FFFFFF" stroke="#1B4332" stroke-width="2.5"></circle>
+                <text y="4.5" text-anchor="middle" fill="#1B4332" font-family="Red Hat Mono, monospace" font-size="12" font-weight="700">2</text>
+              </g>
+
+              <!-- Marker 3: SALT Galata -->
+              <g class="map-marker cursor-pointer" data-marker-id="3" transform="translate(245, 375)" tabindex="0" role="button" aria-label="3. Durak: SALT Galata">
+                <circle r="19" fill="#1B4332" opacity="0" class="marker-halo"></circle>
+                <circle r="13" fill="#FFFFFF" stroke="#1B4332" stroke-width="2.5"></circle>
+                <text y="4.5" text-anchor="middle" fill="#1B4332" font-family="Red Hat Mono, monospace" font-size="12" font-weight="700">3</text>
+              </g>
+
+              <!-- Marker 4: Galata Kulesi -->
+              <g class="map-marker cursor-pointer" data-marker-id="4" transform="translate(385, 195)" tabindex="0" role="button" aria-label="4. Durak: Galata Kulesi Çevresi">
+                <circle r="19" fill="#1B4332" opacity="0" class="marker-halo"></circle>
+                <circle r="13" fill="#FFFFFF" stroke="#1B4332" stroke-width="2.5"></circle>
+                <text y="4.5" text-anchor="middle" fill="#1B4332" font-family="Red Hat Mono, monospace" font-size="12" font-weight="700">4</text>
+              </g>
+
+              <!-- Marker 5: Kılıç Ali Paşa Külliyesi -->
+              <g class="map-marker cursor-pointer" data-marker-id="5" transform="translate(568, 380)" tabindex="0" role="button" aria-label="5. Durak: Kılıç Ali Paşa Külliyesi">
+                <circle r="19" fill="#1B4332" opacity="0" class="marker-halo"></circle>
+                <circle r="13" fill="#FFFFFF" stroke="#1B4332" stroke-width="2.5"></circle>
+                <text y="4.5" text-anchor="middle" fill="#1B4332" font-family="Red Hat Mono, monospace" font-size="12" font-weight="700">5</text>
+              </g>
+
+              <!-- Marker 6: End (Tophane Sahil / İstanbul Modern) -->
+              <g class="map-marker cursor-pointer" data-marker-id="6" transform="translate(705, 425)" tabindex="0" role="button" aria-label="6. Durak (Bitiş): Tophane Sahil ve İstanbul Modern">
+                <circle r="19" fill="#A13F26" opacity="0" class="marker-halo"></circle>
+                <circle r="14" fill="#A13F26" stroke="#FFFFFF" stroke-width="2.5"></circle>
+                <text y="4.5" text-anchor="middle" fill="#FFFFFF" font-family="Red Hat Mono, monospace" font-size="12" font-weight="700">6</text>
+              </g>
+            </svg>
+
+            <!-- Floating Selected Stop Callout -->
+            <div id="map-callout" class="absolute top-4 left-4 max-w-xs rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-3.5 shadow-sm flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-2">
+                <span id="callout-badge" class="font-label text-label-md text-light-primary">Başlangıç · 1. Durak</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant">41.022°N, 28.975°E</span>
+              </div>
+              <p id="callout-title" class="font-title text-title-md text-light-on-surface">Karaköy Vapur İskelesi</p>
+              <p id="callout-meta" class="font-body text-body-sm text-light-on-surface-variant">Sonraki durağa 380 m (~6 dk yürüyüş)</p>
+            </div>
+
+            <!-- Map Zoom & Reset Controls -->
+            <div class="absolute bottom-10 right-4 flex flex-col gap-1.5">
+              <button type="button" id="zoom-in-btn" aria-label="Haritayı yakınlaştır" class="w-10 h-10 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low flex items-center justify-center shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">add</span>
+              </button>
+              <button type="button" id="zoom-out-btn" aria-label="Haritayı uzaklaştır" class="w-10 h-10 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low flex items-center justify-center shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">remove</span>
+              </button>
+              <button type="button" id="zoom-reset-btn" aria-label="Haritayı merkeze al" class="w-10 h-10 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low flex items-center justify-center shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">my_location</span>
+              </button>
+            </div>
+
+            <!-- OpenStreetMap Attribution Bar -->
+            <div class="absolute bottom-2 right-4 px-2 py-0.5 rounded bg-light-surface-container-lowest/90 border border-light-outline-variant font-body text-body-sm text-light-on-surface-variant">
+              © OpenStreetMap katkıda bulunanlar · Gerçek yürüyüş ağı
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Shared App Footer -->
+  <footer class="border-t border-light-outline-variant bg-light-surface-container-low mt-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div class="flex flex-col gap-1">
+        <span class="font-headline text-title-md text-light-on-surface">İstanbul Mikro</span>
+        <span class="font-body text-body-sm text-light-on-surface-variant">Yapay zekâ destekli kişisel şehir rehberi ve mikro rota planlayıcı.</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-6 font-label text-label-md text-light-on-surface-variant">
+        <a href="../rota-planlama/RotaPlanlama.html" class="hover:text-light-on-surface">Planlayıcı</a>
+        <a href="../rotalarim/Rotalarim.html" class="hover:text-light-on-surface">Rotalarım</a>
+        <a href="../favoriler/Favoriler.html" class="hover:text-light-on-surface">Favoriler</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const menuBtn = document.getElementById('mobile-menu-btn');
+    const mobileNav = document.getElementById('mobile-nav');
+    if (menuBtn && mobileNav) {
+      menuBtn.addEventListener('click', () => {
+        const isHidden = mobileNav.classList.contains('hidden');
+        mobileNav.classList.toggle('hidden', !isHidden);
+        mobileNav.classList.toggle('flex', isHidden);
+        menuBtn.setAttribute('aria-expanded', String(isHidden));
+      });
+    }
+
+    const stopData = {
+      1: { badge: 'Başlangıç · 1. Durak', title: 'Karaköy Vapur İskelesi', meta: 'Sonraki durağa 380 m (~6 dk yürüyüş)' },
+      2: { badge: '2. Durak', title: 'Kamondo Merdivenleri', meta: 'Ziyaret süresi: Bilgi eksik · Sonraki: 160 m' },
+      3: { badge: '3. Durak', title: 'SALT Galata', meta: 'Ziyaret: ~35 dk · Sonraki: 420 m' },
+      4: { badge: '4. Durak', title: 'Galata Kulesi Çevresi', meta: 'Ziyaret: ~20 dk · Sonraki: 760 m' },
+      5: { badge: '5. Durak', title: 'Kılıç Ali Paşa Külliyesi', meta: 'Avlu saatleri doğrulanmadı · Sonraki: 310 m' },
+      6: { badge: 'Bitiş · 6. Durak', title: 'Tophane Sahil & İstanbul Modern', meta: 'Rota bitiş noktası · Boğaz kıyısı' },
+    };
+
+    const cards = document.querySelectorAll('.stop-card');
+    const markers = document.querySelectorAll('.map-marker');
+    const calloutBadge = document.getElementById('callout-badge');
+    const calloutTitle = document.getElementById('callout-title');
+    const calloutMeta = document.getElementById('callout-meta');
+
+    function selectStop(id) {
+      cards.forEach((c) => {
+        const match = c.getAttribute('data-stop-id') === String(id);
+        c.classList.toggle('border-2', match);
+        c.classList.toggle('border-light-primary', match);
+        c.classList.toggle('bg-light-primary-container/40', match);
+        c.classList.toggle('border-light-outline-variant', !match);
+        c.classList.toggle('bg-light-surface-container-lowest', !match);
+      });
+      markers.forEach((m) => {
+        const match = m.getAttribute('data-marker-id') === String(id);
+        const halo = m.querySelector('.marker-halo');
+        if (halo) halo.setAttribute('opacity', match ? '0.28' : '0');
+      });
+      const info = stopData[id];
+      if (info && calloutBadge && calloutTitle && calloutMeta) {
+        calloutBadge.textContent = info.badge;
+        calloutTitle.textContent = info.title;
+        calloutMeta.textContent = info.meta;
+      }
+    }
+
+    cards.forEach((c) => {
+      c.addEventListener('click', () => selectStop(c.getAttribute('data-stop-id')));
+    });
+    markers.forEach((m) => {
+      m.addEventListener('click', () => {
+        const id = m.getAttribute('data-marker-id');
+        selectStop(id);
+        const card = document.querySelector(`.stop-card[data-stop-id="${id}"]`);
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    });
+
+    // Map Zoom & Pan Controls
+    let scale = 1;
+    let panX = 0;
+    let panY = 0;
+    const svg = document.getElementById('istanbul-map-svg');
+    function updateTransform() {
+      if (svg) svg.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+    }
+    document.getElementById('zoom-in-btn')?.addEventListener('click', () => { scale = Math.min(2.2, scale + 0.25); updateTransform(); });
+    document.getElementById('zoom-out-btn')?.addEventListener('click', () => { scale = Math.max(0.85, scale - 0.25); updateTransform(); });
+    document.getElementById('zoom-reset-btn')?.addEventListener('click', () => { scale = 1; panX = 0; panY = 0; updateTransform(); });
+
+    const saveBtn = document.getElementById('save-route-btn');
+    if (saveBtn) {
+      saveBtn.addEventListener('click', () => {
+        saveBtn.innerHTML = '<span class="material-symbols-outlined text-title-md" aria-hidden="true">bookmark_added</span><span data-design-text-token="label-md">Rotalarıma kaydedildi</span>';
+      });
+    }
+  </script>
+
+
+</body></html>

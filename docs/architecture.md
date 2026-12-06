@@ -1,5 +1,11 @@
 # Mimari
 
+## AraÃ§ seÃ§imi ve veri gÃ¼veni
+
+Model native MCP function calling yapmaz. `Planner`, resmÃ® Python MCP istemcisiyle oturumu baÅŸlatÄ±r, `tools/list` ile mevcut altÄ± aracÄ± keÅŸfeder ve gerekli `tools/call` Ã§aÄŸrÄ±larÄ±nÄ± kendisi seÃ§er. Her yanÄ±t Pydantic sÃ¶zleÅŸmesiyle doÄŸrulanÄ±r; hata durumlarÄ± agent dÃ¶ngÃ¼sÃ¼ne gÃ¼venli, kÄ±sa mesaj olarak aktarÄ±lÄ±r.
+
+Katalogdaki saat, Ã¼cret ve eriÅŸilebilirlik gÃ¶zlemleri ancak ayrÄ± kaynak ve doÄŸrulama zamanÄ± varsa `known` olur. ZamanÄ± geÃ§miÅŸ kayÄ±tlar `stale`, eksik kayÄ±tlar `unknown`, kategoriye dayalÄ± ziyaret sÃ¼resi ise `estimated` olarak taÅŸÄ±nÄ±r. Bu nedenle eksik kanÄ±t planÄ±n `partial` olmasÄ±na neden olabilir; sistem veri uydurmaz.
+
 ```mermaid
 flowchart LR
     U[React ve Leaflet] -->|REST JSON| API[FastAPI]
@@ -12,7 +18,7 @@ flowchart LR
     U -->|Görünür harita karoları| OSM[OpenStreetMap]
 ```
 
-LLM isteğin türünü, isteğe bağlı tercihleri ve arama terimlerini çıkarır. Agent araçları SDK üzerinden keşfeder, sonuçları tipli şemalarla doğrular, gerekirse rota ve alternatif ister. Araçsız mesajlar MCP süreci olmadan yanıtlanır. Plan en fazla üç değerlendirme ve 25 araç çağrısı yapar. Kısıt tatmin edilmezse veya gerekli bir rota etabı alınamazsa alternatif aranır ve yeni taslak tekrar doğrulanır.
+LLM önce isteğin türünü, tercihleri ve arama sorgularını çıkarır. Planner MCP SDK ile altı aracın adını, açıklamasını ve parametre şemasını keşfeder; keşfedilen araç tanımlarını, izinli araç listesini, kullanıcı isteğini, plan state'ini ve önceki araç sonuçlarını araç seçimi çağrısında Gemini'ye verir. Arama aşamasında Gemini `search_places`, `find_alternatives` veya `done` kararı üretir. Karar ve argümanlar Pydantic ile doğrulanır; yalnızca keşfedilmiş ve o aşamada izinli araç MCP Client üzerinden çağrılır. LLM seçimi başarısız/geçersiz olursa kalan keşif adımları sınırlı deterministik Planner politikasına devredilir. `done`, zorunlu ayrıntı, rota ve `validate_itinerary` aşamalarını atlayamaz. Bu seçim mekân keşfiyle sınırlıdır; geocoding ile detay/rota/doğrulama çağrıları gerekli girdiler oluşunca Planner tarafından yürütülür. Gemini native MCP function calling kullanılmaz. Agent en fazla üç LLM araç kararı, 16 keşif aracı adımı, 50 toplam MCP çağrısı ve 90 saniyelik planlama süresiyle sınırlıdır. Rota/doğrulama yeniden planlaması en fazla üç tur sürer.
 
 PostgreSQL planı, durak sırasını, revizyon ilişkisini ve çalışmayı kaydeder. Araç kayıtlarında ad, durum, süre ve güvenli özet bulunur. Anahtarlar backend yapılandırmasında okunur. Favori listesi tarayıcıda plan kimlikleriyle saklanır, seçilen kayıt REST API’den alınır.
 

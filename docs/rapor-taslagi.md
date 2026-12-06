@@ -12,7 +12,7 @@ React, TypeScript, Vite, Leaflet ve OSM. FastAPI, PostgreSQL, SQLAlchemy ve Alem
 
 `search_places` mekân arar, `geocode_location` adresi çözer, `get_place_details` kaynaklı bilgileri alır, `get_route` GeoJSON rota oluşturur, `validate_itinerary` koşulları doğrular, `find_alternatives` değiştirme adayı arar. [Beş senaryonun komutları ve beklenen sonuçları](demo.md)
 
-Teslim doğrulamasında 27 backend ve 4 tarayıcı testi geçti. PostgreSQL migration’ları boş şemaya uygulanıp geri alındı ve yeniden uygulandı. Canlı Gemini ve HeiGIT ile tek araçlı aramada 5 aday geldi. İki duraklı gezi 6 başarılı araç çağrısından sonra taslak olarak döndü. Selam isteği araç çağırmadan yanıtlandı. Başarısız rota, kategori uyuşmazlığı ve kota testleri kontrollü servis yanıtlarıyla tekrarlandı.
+Son teknik doğrulamada 38 backend testi ve 7 Playwright tarayıcı testi geçti. PostgreSQL migration’ları `0003` başlığına uygulanıp `alembic check` ile doğrulandı; izole kayıt/revizyon entegrasyon testi de geçti. MCP stdio oturumunda altı araç, planner/replanning, retry ve katalog durumları deterministik testlerle tekrarlandı. Canlı Gemini/HeiGIT smoke testi bu doğrulama koşusunda çalıştırılmadı; kontrollü mock senaryoları canlı servis sonuçlarından ayrı değerlendirilmelidir. Selam isteği araç çağırmadan yanıtlanır.
 
 ## Sınırlılıklar
 

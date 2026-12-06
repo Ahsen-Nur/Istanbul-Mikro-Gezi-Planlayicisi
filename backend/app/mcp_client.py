@@ -7,11 +7,15 @@ import os
 import sys
 from contextlib import asynccontextmanager
 from datetime import timedelta
+from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-SERVER_ENV = ("ORS_API_KEY", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_PORT")
+SERVER_ENV = (
+    "ORS_API_KEY", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_PORT",
+    "OSM_OVERPASS_URL", "OSM_NOMINATIM_URL",
+)
 
 
 @asynccontextmanager
@@ -20,6 +24,7 @@ async def mcp_session():
         command=sys.executable,
         args=["-m", "app.mcp_server"],
         env={name: os.environ[name] for name in SERVER_ENV if name in os.environ},
+        cwd=str(Path(__file__).resolve().parents[1]),
     )
     async with (
         stdio_client(server) as (incoming, outgoing),

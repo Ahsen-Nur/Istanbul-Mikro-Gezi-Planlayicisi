@@ -42,7 +42,16 @@ export function StopList({ stops, selected, onSelect }: {
                 <span><MapPin size={14} /> {stop.visit_minutes} dk {details.visit_minutes.status === 'known' ? 'ziyaret' : 'tahmini ziyaret'}</span>
                 <span><Ticket size={14} /> {feeValue ? `${fee.status === 'estimated' ? 'Tahmini ücret' : 'Giriş ücreti'} ${price(feeValue.amount, feeValue.currency)}` : 'Ücret bilinmiyor'}</span>
               </span>
-              {details.opening_hours.status === 'unknown' && <span className="unknown">Çalışma saatleri bilinmiyor</span>}
+              {details.category.status === 'unknown' && <span className="unknown">Mekân türü doğrulanamadı</span>}
+              {details.opening_hours.status === 'unknown' && (
+                <span className="unknown">
+                  {details.opening_hours.note && details.opening_hours.note !== 'Bilinmiyor.'
+                    ? details.opening_hours.note : 'Çalışma saatleri bilinmiyor'}
+                </span>
+              )}
+              {details.opening_hours.status === 'stale' && (
+                <span className="unknown">Çalışma saatleri eski; yeniden doğrulanmalı</span>
+              )}
             </span>
           </button>
           {(fee.source || details.opening_hours.source) && (
@@ -69,22 +78,36 @@ export function StopList({ stops, selected, onSelect }: {
 
 export function PlanNotes({ result }: { result: PlanResult }) {
   const findings = result.validation?.findings ?? []
-  if (!findings.length && !result.assumptions.length) return null
-  return <details className="disclosure note-panel" open={result.status === 'failed' || undefined}>
+  if (!findings.length && !result.assumptions.length && !(result.shortfall_reasons?.length)) return null
+  return <details className="disclosure note-panel" open={result.status !== 'ready' || undefined}>
     <summary><Info size={17} /><span>Varsayımlar ve doğrulama</span><ChevronDown size={16} /></summary>
     <ul>
       {findings.map((finding, index) => <li key={index}>{finding.stop_index ? `Durak ${finding.stop_index} · ` : ''}{finding.message}</li>)}
       {result.assumptions.map((note, index) => <li key={`note-${index}`}>{note}</li>)}
+      {(result.shortfall_reasons ?? []).map((reason, index) => <li key={`shortfall-${index}`}>{reason}</li>)}
     </ul>
   </details>
 }
 
 export function PlanTotals({ result }: { result: PlanResult }) {
-  if (!result.stops.length) return null
+  if (result.kind !== 'plan') return null
+  const requested = result.requested_stop_count ?? result.preferences?.target_stop_count ?? 5
+  const found = result.stops.length
+  const startName = result.start_point?.name ?? result.preferences?.start_location ??
+    result.stops[0]?.details.place.name ?? 'Belirlenmedi'
+  const endName = result.end_point?.name ?? result.preferences?.end_location ??
+    (result.preferences?.return_to_start ? result.preferences.start_location : result.stops.at(-1)?.details.place.name) ??
+    'Belirlenmedi'
   return <div className="plan-totals">
-    <span><MapPin size={15} /> {result.stops.length} durak</span>
+    <span><MapPin size={15} /> {found} / {requested} durak</span>
     <span><Clock3 size={15} /> {result.estimated_duration_minutes === null ? 'Toplam süre belirsiz' : `Yaklaşık ${result.estimated_duration_minutes} dk`}</span>
     <span><Ticket size={15} /> {result.estimated_admission_try === null ? 'Toplam ücret bilinmiyor' : `Tahmini giriş ${price(result.estimated_admission_try)}`}</span>
+    {result.preferences?.search_area && <span className="route-endpoint">Gezi bölgesi: {result.preferences.search_area}</span>}
+    <span className="route-endpoint">Başlangıç: {startName}</span>
+    <span className="route-endpoint">Bitiş: {endName}</span>
+    {result.missing_stop_count ? (
+      <span className="stop-shortfall" role="status">{result.missing_stop_count} durak eksik</span>
+    ) : null}
   </div>
 }
 

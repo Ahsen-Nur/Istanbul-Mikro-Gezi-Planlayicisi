@@ -12,6 +12,7 @@ function place(place_id: string, name: string, longitude: number, latitude: numb
 
 const firstPlace = place('a', 'Moda Sahili', 29.027, 40.979)
 const secondPlace = place('b', 'Yoğurtçu Parkı', 29.038, 40.985)
+const endPlace = place('end', 'Taksim Meydanı', 28.985, 41.037)
 
 function stop(candidate: typeof firstPlace, inbound_route: object | null) {
   return {
@@ -29,10 +30,15 @@ function stop(candidate: typeof firstPlace, inbound_route: object | null) {
 const base = {
   message: 'Test yanıtı', plan_id: null, parent_plan_id: null, run_id: null,
   status: null, stops: [], candidates: [], assumptions: [],
+  requested_stop_count: null, missing_stop_count: 0, shortfall_reasons: [],
+  start_point: null, end_point: null, ending_route: null,
   estimated_duration_minutes: null, estimated_admission_try: null, validation: null,
 }
 const itinerary = {
   ...base, kind: 'plan', message: 'Test rotası hazır.', status: 'partial',
+  requested_stop_count: 5, missing_stop_count: 3,
+  shortfall_reasons: ['Yalnızca iki uygun durak bulundu.'],
+  start_point: firstPlace, end_point: secondPlace,
   plan_id: 'plan-test', run_id: 'run-test', estimated_duration_minutes: 72,
   stops: [
     stop(firstPlace, null),
@@ -57,7 +63,10 @@ test('masaüstü planı, harita, güvenli araç özeti ve revizyon', async ({ pa
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
   await page.route('**/api/v1/plans', async (route) => {
-    expect(route.request().postDataJSON()).toEqual({ message: 'İstanbul’da iki saatlik sakin bir yürüyüş planla.' })
+    expect(route.request().postDataJSON()).toEqual({
+      message: 'İstanbul’da iki saatlik sakin bir yürüyüş planla.',
+      preferences: { target_stop_count: 5 },
+    })
     await page.waitForTimeout(200)
     await route.fulfill({ json: itinerary })
   })
@@ -67,7 +76,10 @@ test('masaüstü planı, harita, güvenli araç özeti ve revizyon', async ({ pa
   } }))
   await page.route('**/api/v1/plans/plan-test/revisions', (route) => {
     expect(route.request().postDataJSON()).toEqual({ feedback: 'Son durağı çıkar.' })
-    return route.fulfill({ json: { ...itinerary, plan_id: 'new-test', run_id: null, message: 'Test planı güncellendi.', stops: [itinerary.stops[0]] } })
+    return route.fulfill({ json: {
+      ...itinerary, plan_id: 'new-test', run_id: null, end_point: firstPlace,
+      message: 'Test planı güncellendi.', stops: [itinerary.stops[0]],
+    } })
   })
   await page.goto('/')
   await expect(page.getByText('Rotan burada görünecek')).toBeVisible()
@@ -122,6 +134,7 @@ test('mobil tercih alanları, İstanbul saati ve eksik bilgiyle devam', async ({
     const body = route.request().postDataJSON()
     expect(body.preferences.max_admission_try).toBe('300')
     expect(body.preferences.max_total_minutes).toBe(120)
+    expect(body.preferences.target_stop_count).toBe(5)
     expect(body.preferences.earliest_start).toBe('2026-12-06T10:00:00+03:00')
     expect(body.preferences.wheelchair_required).toBe(true)
     expect(body.preferences.transport_profile).toBe('wheelchair')
@@ -149,6 +162,53 @@ test('mobil tercih alanları, İstanbul saati ve eksik bilgiyle devam', async ({
   await expect(page.getByText('Eşleşen konum bulunamadı.')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   expect(errors).toEqual([])
+})
+
+test('durak hedefi, bitiş noktası ve eksik durak sonucu gösterilir', async ({ page }) => {
+  await page.route('**/api/v1/plans', (route) => {
+    const body = route.request().postDataJSON()
+    expect(body.preferences.target_stop_count).toBe(3)
+    expect(body.preferences.search_area).toBe('Ümraniye')
+    expect(body.preferences.end_location).toBe('Taksim Meydanı')
+    return route.fulfill({ json: {
+      ...itinerary, preferences: { search_area: 'Ümraniye' },
+      requested_stop_count: 3, missing_stop_count: 1, end_point: endPlace,
+    } })
+  })
+  await page.route('**/api/v1/agent-runs/run-test/tool-calls', (route) => route.fulfill({ json: { tool_calls: [] } }))
+  await page.goto('/')
+  await page.getByLabel('Nasıl bir gezi istiyorsun?').fill('Tarihî bir gezi planla.')
+  await page.getByText('Gezi tercihleri').click()
+  await page.getByLabel('Durak sayısı').selectOption('3')
+  await page.getByLabel('Gezi bölgesi').fill('Ümraniye')
+  await page.getByLabel('İsteğe bağlı bitiş noktası').fill('Taksim Meydanı')
+  await page.getByRole('button', { name: 'Gezi planı oluştur' }).click()
+  await expect(page.getByText('2 / 3 durak')).toBeVisible()
+  await expect(page.getByText('1 durak eksik')).toBeVisible()
+  await expect(page.getByText('Gezi bölgesi: Ümraniye')).toBeVisible()
+  await expect(page.getByText('Başlangıç: Moda Sahili')).toBeVisible()
+  await expect(page.getByText('Bitiş: Taksim Meydanı')).toBeVisible()
+  await expect(page.getByText('Yalnızca iki uygun durak bulundu.')).toBeVisible()
+})
+
+test('başlangıç noktasına dönüş için başlangıç konumu zorunludur', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Nasıl bir gezi istiyorsun?').fill('Sahil gezisi planla.')
+  await page.getByText('Gezi tercihleri').click()
+  await page.getByLabel('Başlangıç noktasına geri dön').check()
+  await page.getByRole('button', { name: 'Gezi planı oluştur' }).click()
+  await expect(page.getByRole('alert')).toContainText('başlangıç konumunu belirt')
+})
+
+test('bitiş noktası ve başlangıca dönüş aynı anda seçilemez', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Nasıl bir gezi istiyorsun?').fill('Sahil gezisi planla.')
+  await page.getByText('Gezi tercihleri').click()
+  await page.getByRole('textbox', { name: 'Başlangıç noktası' }).fill('Üsküdar')
+  await page.getByLabel('İsteğe bağlı bitiş noktası').fill('Kadıköy')
+  await page.getByLabel('Başlangıç noktasına geri dön').check()
+  await page.getByRole('button', { name: 'Gezi planı oluştur' }).click()
+  await expect(page.getByRole('alert')).toContainText('yalnızca birini seç')
 })
 
 test('servis hatası ve genel yanıt', async ({ page }) => {

@@ -36,6 +36,8 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="İstanbul Mikro Gezi Planlayıcısı", version="0.2.0", lifespan=lifespan)
 api = APIRouter(prefix="/api/v1", responses={
     422: {"model": ErrorResponse, "description": "Geçersiz istek"},
+    429: {"model": ErrorResponse, "description": "Dil modeli kullanım sınırına ulaştı"},
+    502: {"model": ErrorResponse, "description": "Dil modeli isteği veya kimlik doğrulaması reddedildi"},
     503: {"model": ErrorResponse, "description": "Bağımlı servis kullanılamıyor"},
 })
 
@@ -66,7 +68,14 @@ async def validation_error(_: Request, error: RequestValidationError) -> JSONRes
 
 @app.exception_handler(LLMError)
 async def llm_error(_: Request, error: LLMError) -> JSONResponse:
-    return error_payload(503, error.code, str(error))
+    status = {
+        "llm_bad_request": 502,
+        "llm_auth": 502,
+        "llm_forbidden": 502,
+        "llm_invalid_response": 502,
+        "llm_rate_limited": 429,
+    }.get(error.code, 503)
+    return error_payload(status, error.code, str(error))
 
 
 @app.exception_handler(ToolUnavailable)

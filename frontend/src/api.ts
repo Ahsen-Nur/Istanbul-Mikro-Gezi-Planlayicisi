@@ -9,6 +9,10 @@ export interface Preferences {
   latest_end?: string
   preferred_categories?: string[]
   start_location?: string
+  end_location?: string
+  search_area?: string
+  return_to_start?: boolean
+  target_stop_count?: number
   transport_profile?: Profile
   wheelchair_required?: boolean
 }
@@ -23,11 +27,18 @@ export interface Candidate {
 }
 
 export interface Observation<T> {
-  status: 'known' | 'estimated' | 'unknown'
+  status: 'known' | 'estimated' | 'unknown' | 'stale'
   value: T | null
   source: string | null
   verified_at: string | null
   note: string | null
+}
+
+export interface Route {
+  distance_m: number
+  duration_seconds: number
+  geometry: LineString
+  source: { attribution: string; url: string }
 }
 
 export interface Stop {
@@ -36,17 +47,12 @@ export interface Stop {
     category: Observation<string>
     visit_minutes: Observation<number>
     admission_fee: Observation<{ amount: string; currency: string }>
-    opening_hours: Observation<{ weekday: number; opens: string; closes: string }[]>
+    opening_hours: Observation<{ weekday: number; opens: string; closes: string; full_day?: boolean }[]>
   }
   arrival: string
   departure: string
   visit_minutes: number
-  inbound_route: {
-    distance_m: number
-    duration_seconds: number
-    geometry: LineString
-    source: { attribution: string; url: string }
-  } | null
+  inbound_route: Route | null
 }
 
 export interface PlanResult {
@@ -56,6 +62,14 @@ export interface PlanResult {
   parent_plan_id: string | null
   run_id: string | null
   status: 'ready' | 'partial' | 'failed' | null
+  preferences?: Preferences | null
+  requested_stop_count?: number | null
+  missing_stop_count?: number
+  shortfall_reasons?: string[]
+  start_point?: Candidate | null
+  end_point?: Candidate | null
+  ending_route?: Route | null
+  clarification_field?: 'start_location' | 'end_location' | 'search_area' | null
   stops: Stop[]
   candidates: Candidate[]
   assumptions: string[]

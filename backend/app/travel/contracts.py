@@ -40,6 +40,7 @@ class PlaceCandidate(BaseModel):
 
 class PlaceMatches(BaseModel):
     candidates: list[PlaceCandidate]
+    osm_metadata_status: Literal["not_requested", "available", "unavailable"] = "not_requested"
 
 
 class AlternativeMatches(PlaceMatches):
@@ -50,12 +51,15 @@ class OpeningWindow(BaseModel):
     weekday: Annotated[int, Field(ge=0, le=6, description="Pazartesi 0, Pazar 6.")]
     opens: time
     closes: time
+    full_day: bool = False
 
     @model_validator(mode="after")
     def local_times(self) -> "OpeningWindow":
         if self.opens.tzinfo is not None or self.closes.tzinfo is not None:
             raise ValueError("Çalışma saatleri İstanbul yerel saati olmalıdır.")
-        if self.opens == self.closes:
+        if self.full_day and (self.opens != time.min or self.closes != time.min):
+            raise ValueError("Tam gün aralığı gece yarısından başlamalı ve bitmelidir.")
+        if self.opens == self.closes and not self.full_day:
             raise ValueError("Açılış ve kapanış saati aynı olamaz.")
         return self
 
@@ -69,7 +73,7 @@ Value = TypeVar("Value")
 
 
 class Observation(BaseModel, Generic[Value]):
-    status: Literal["known", "estimated", "unknown"] = "unknown"
+    status: Literal["known", "estimated", "unknown", "stale"] = "unknown"
     value: Value | None = None
     source: str | None = None
     verified_at: AwareDatetime | None = None
@@ -82,6 +86,7 @@ class PlaceDetails(BaseModel):
     visit_minutes: Observation[Minutes]
     opening_hours: Observation[list[OpeningWindow]]
     admission_fee: Observation[AdmissionFee]
+    wheelchair_accessible: Observation[bool]
 
 
 class LineString(BaseModel):

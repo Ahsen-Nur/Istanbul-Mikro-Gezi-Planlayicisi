@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import type { Candidate, Stop } from './api'
+import type { Candidate, Route, Stop } from './api'
 
 const CENTER: L.LatLngTuple = [41.025, 29.013]
 const OSM = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
@@ -10,11 +10,16 @@ const ORS = '© <a href="https://openrouteservice.org/">openrouteservice.org</a>
 interface Props {
   stops: Stop[]
   candidates: Candidate[]
+  startPoint?: Candidate | null
+  endPoint?: Candidate | null
+  endingRoute?: Route | null
   selected: number | null
   onSelect: (index: number) => void
 }
 
-export default function RouteMap({ stops, candidates, selected, onSelect }: Props) {
+export default function RouteMap({
+  stops, candidates, startPoint, endPoint, endingRoute, selected, onSelect,
+}: Props) {
   const element = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const markers = useRef<L.Marker[]>([])
@@ -46,9 +51,12 @@ export default function RouteMap({ stops, candidates, selected, onSelect }: Prop
     if (!instance) return
     const features = L.featureGroup().addTo(instance)
     const places = stops.length ? stops.map((stop) => stop.details.place) : candidates
-    const routes = stops.flatMap((stop) => stop.inbound_route ? [stop.inbound_route] : [])
+    const routes = [
+      ...stops.flatMap((stop) => stop.inbound_route ? [stop.inbound_route] : []),
+      ...(endingRoute ? [endingRoute] : []),
+    ]
     for (const route of routes) {
-      L.geoJSON(route.geometry, { style: { color: '#72355b', weight: 5, opacity: 0.9 } }).addTo(features)
+      L.geoJSON(route.geometry, { style: { color: '#A13F26', weight: 5, opacity: 0.9 } }).addTo(features)
     }
     if (routes.length) instance.attributionControl.addAttribution(ORS)
     markers.current = places.map((place, index) => {
@@ -63,6 +71,25 @@ export default function RouteMap({ stops, candidates, selected, onSelect }: Prop
       marker.on('click', () => onSelect(index))
       return marker
     })
+    const addEndpoint = (place: Candidate, label: string, className: string) => {
+      const pin = document.createElement('span')
+      pin.textContent = label
+      const popup = document.createElement('span')
+      popup.textContent = place.name
+      L.marker([place.coordinate.latitude, place.coordinate.longitude], {
+        title: `${label === 'S' ? 'Başlangıç' : 'Bitiş'}: ${place.name}`,
+        icon: L.divIcon({
+          className, html: pin, iconSize: [32, 32], iconAnchor: [16, 16], popupAnchor: [0, -16],
+        }),
+      }).bindPopup(popup).addTo(features)
+    }
+    if (startPoint && !places.some((place) => place.place_id === startPoint.place_id)) {
+      addEndpoint(startPoint, startPoint.place_id === endPoint?.place_id ? 'S/B' : 'S', 'map-endpoint map-start')
+    }
+    if (endPoint && !places.some((place) => place.place_id === endPoint.place_id) &&
+        endPoint.place_id !== startPoint?.place_id) {
+      addEndpoint(endPoint, 'B', 'map-endpoint map-finish')
+    }
     if (places.length || routes.length) {
       instance.fitBounds(features.getBounds(), { padding: [30, 30], maxZoom: 16, animate: false })
     } else {
@@ -73,7 +100,7 @@ export default function RouteMap({ stops, candidates, selected, onSelect }: Prop
       if (routes.length) instance.attributionControl.removeAttribution(ORS)
       features.remove()
     }
-  }, [stops, candidates, onSelect])
+  }, [stops, candidates, startPoint, endPoint, endingRoute, onSelect])
 
   useEffect(() => {
     if (selected !== null) {

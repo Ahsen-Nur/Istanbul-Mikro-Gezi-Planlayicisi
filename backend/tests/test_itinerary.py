@@ -60,13 +60,58 @@ class ItineraryTest(TestCase):
         )
         self.assertEqual(result.status, "unknown")
         self.assertEqual(
-            {issue.code for issue in result.findings}, {"hours_unknown", "category", "budget_unknown"}
+            {issue.code for issue in result.findings},
+            {"hours_unknown", "category_unknown", "budget_unknown"},
+        )
+
+    def test_full_day_hours_and_soft_category_preference(self):
+        result = validate(
+            [stop(
+                "2026-12-05T10:00:00+03:00",
+                opening_hours=[{
+                    "weekday": 5, "opens": "00:00", "closes": "00:00", "full_day": True,
+                }],
+            )],
+            Preferences(preferred_categories=["park"]),
+            None,
+        )
+        self.assertEqual(result.status, "passed")
+        self.assertEqual(
+            {finding.code for finding in result.findings}, {"category_preference"}
+        )
+
+    def test_turkish_category_preference_matches_verified_category(self):
+        result = validate(
+            [stop(
+                "2026-12-04T10:00:00+03:00",
+                opening_hours=[{"weekday": 4, "opens": "09:00", "closes": "18:00"}],
+            )],
+            Preferences(preferred_categories=["Müze"]),
+            None,
+        )
+        self.assertEqual(result.status, "passed")
+        self.assertNotIn(
+            "category_preference", {finding.code for finding in result.findings}
         )
 
     def test_visit_cannot_continue_after_closing(self):
         result = validate([stop("2026-12-05T01:45:00+03:00")], Preferences(), None)
         self.assertEqual(result.status, "failed")
         self.assertEqual(result.findings[0].code, "closed")
+
+    def test_terminal_route_is_included_in_duration_and_end_time(self):
+        result = validate(
+            [stop("2026-12-05T00:00:00+03:00")],
+            Preferences(
+                max_total_minutes=44,
+                latest_end=datetime.fromisoformat("2026-12-05T00:40:00+03:00"),
+            ),
+            None,
+            ending_travel_seconds=900,
+        )
+        self.assertEqual(result.status, "failed")
+        self.assertEqual(result.scheduled_minutes, 45)
+        self.assertEqual({finding.code for finding in result.findings}, {"duration", "time_window"})
 
 
 class CatalogTest(TestCase):
@@ -92,3 +137,24 @@ class CatalogTest(TestCase):
         self.assertEqual(result.opening_hours.value[0].opens.hour, 9)
         self.assertEqual(result.admission_fee.status, "unknown")
         self.assertEqual(result.visit_minutes.status, "unknown")
+
+    def test_old_verified_value_is_stale_and_accessibility_without_proof_is_unknown(self):
+        old = datetime(2025, 1, 1, tzinfo=UTC)
+        candidate = PlaceCandidate.model_validate({
+            "place_id": "old-place", "name": "Old", "coordinate": {"longitude": 29, "latitude": 41},
+            "source": {"provider": "heigit-pelias", "url": "https://example.test", "attribution": "test",
+                       "retrieved_at": old},
+        })
+        record = SimpleNamespace(
+            opening_hours=[{"weekday": 4, "opens": "09:00", "closes": "18:00"}],
+            opening_hours_source="https://example.test/hours", opening_hours_verified_at=old,
+            admission_fee=None, admission_fee_source=None, admission_fee_verified_at=None,
+            source_url=None, verified_at=None, wheelchair_accessible=True,
+            wheelchair_accessible_source=None, wheelchair_accessible_verified_at=None,
+        )
+        with patch("app.travel.catalog.Session") as session:
+            session.return_value.__enter__.return_value.scalar.return_value = record
+            result = place_details(candidate, engine=session)
+        self.assertEqual(result.opening_hours.status, "stale")
+        self.assertEqual(result.wheelchair_accessible.status, "unknown")
+        self.assertIsNone(result.wheelchair_accessible.value)

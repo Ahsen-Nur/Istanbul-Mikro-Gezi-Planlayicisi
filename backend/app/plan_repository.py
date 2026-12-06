@@ -100,7 +100,8 @@ class PlanRepository:
             session.flush()
             run = AgentRun(
                 plan_id=row.id, status="failed" if result.status == "failed" else "succeeded",
-                started_at=started_at, finished_at=datetime.now(UTC), iteration_count=state.iterations,
+                started_at=started_at, finished_at=datetime.now(UTC),
+                iteration_count=state.iterations + state.agent_steps,
                 error_code="planning_failed" if result.status == "failed" else None,
                 error_summary=state.last_error,
             )

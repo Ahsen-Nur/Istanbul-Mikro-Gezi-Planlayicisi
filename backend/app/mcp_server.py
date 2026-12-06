@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import dataclass
 from collections.abc import AsyncIterator, Awaitable
 from contextlib import asynccontextmanager
 from typing import Annotated, TypeVar
@@ -28,15 +29,24 @@ from app.travel.contracts import (
     Route,
 )
 from app.travel.heigit import BASE_URL, HeiGIT, ProviderError
+from app.travel.osm import NOMINATIM_LOOKUP_URL, OVERPASS_URL, OpenStreetMap, enriched_candidate
 from app.travel.validation import validate
 
 
 class MCPSettings(BaseSettings):
     model_config = Settings.model_config
     ors_api_key: SecretStr | None = None
+    osm_overpass_url: str = OVERPASS_URL
+    osm_nominatim_url: str = NOMINATIM_LOOKUP_URL
 
 
 Result = TypeVar("Result")
+
+
+@dataclass
+class ProviderContext:
+    heigit: HeiGIT
+    osm: OpenStreetMap
 
 
 async def provider_call(request: Awaitable[Result]) -> Result:
@@ -47,10 +57,12 @@ async def provider_call(request: Awaitable[Result]) -> Result:
 
 
 def create_server(
-    api_key: str | None, *, catalog: Engine | None = None, transport: httpx.AsyncBaseTransport | None = None
+    api_key: str | None, *, catalog: Engine | None = None,
+    transport: httpx.AsyncBaseTransport | None = None, overpass_url: str = OVERPASS_URL,
+    nominatim_url: str = NOMINATIM_LOOKUP_URL,
 ) -> FastMCP:
     @asynccontextmanager
-    async def lifespan(_: FastMCP) -> AsyncIterator[HeiGIT]:
+    async def lifespan(_: FastMCP) -> AsyncIterator[ProviderContext]:
         async with httpx.AsyncClient(
             base_url=BASE_URL,
             timeout=httpx.Timeout(5, connect=3),
@@ -58,7 +70,9 @@ def create_server(
             transport=transport,
             trust_env=False,
         ) as client:
-            yield HeiGIT(client, api_key)
+            yield ProviderContext(
+                HeiGIT(client, api_key), OpenStreetMap(client, overpass_url, nominatim_url),
+            )
 
     server = FastMCP("Istanbul Mikro Gezi Planlayicisi", lifespan=lifespan, log_level="WARNING")
 
@@ -67,32 +81,48 @@ def create_server(
         query: Query, ctx: Context, limit: Limit = 5, near: Coordinate | None = None,
     ) -> PlaceMatches:
         """İstanbul çevresinde ad veya arama terimiyle mekân adayları bulur. near, yakın sonuçlara öncelik verir."""
-        provider: HeiGIT = ctx.request_context.lifespan_context
-        candidates = await provider_call(provider.search(query, limit=limit, venues_only=True, near=near))
-        return PlaceMatches(candidates=candidates)
+        providers: ProviderContext = ctx.request_context.lifespan_context
+        candidates = await provider_call(
+            providers.heigit.search(query, limit=limit, venues_only=True, near=near)
+        )
+        tags, metadata_status = await providers.osm.tags_for(candidates)
+        enriched = [enriched_candidate(item, tags.get(item.place_id)) for item in candidates]
+        return PlaceMatches(candidates=enriched, osm_metadata_status=metadata_status)
 
     @server.tool()
     async def geocode_location(query: Query, ctx: Context, limit: Limit = 3) -> PlaceMatches:
         """İstanbul çevresindeki bir açık adresi veya mekân adını koordinat adaylarına çevirir."""
-        provider: HeiGIT = ctx.request_context.lifespan_context
-        return PlaceMatches(candidates=await provider_call(provider.search(query, limit=limit)))
+        providers: ProviderContext = ctx.request_context.lifespan_context
+        return PlaceMatches(candidates=await provider_call(providers.heigit.search(query, limit=limit)))
 
     @server.tool()
     async def get_place_details(
         place_id: PlaceId, lookup_query: Query, ctx: Context, near: Coordinate | None = None,
     ) -> PlaceDetails:
         """Mekân ayrıntılarını getirir. place_id Pelias kimliği, lookup_query mekân adı veya önceki arama metnidir."""
-        provider: HeiGIT = ctx.request_context.lifespan_context
-        candidates = await provider_call(provider.search(lookup_query, limit=10, venues_only=True, near=near))
+        providers: ProviderContext = ctx.request_context.lifespan_context
+        candidates = await provider_call(
+            providers.heigit.search(lookup_query, limit=10, venues_only=True, near=near)
+        )
         candidate = next((item for item in candidates if item.place_id == place_id), None)
         if candidate is None:
             raise ToolError("place_not_found: Mekân bulunamadı. Aramayı güncelle ve mekân kimliğini yeniden seç.")
+        tags_by_id, metadata_status = await providers.osm.tags_for([candidate])
+        osm_tags = tags_by_id.get(candidate.place_id)
+        candidate = enriched_candidate(candidate, osm_tags)
         try:
-            return await asyncio.to_thread(place_details, candidate, catalog)
+            return await asyncio.to_thread(
+                place_details, candidate, catalog,
+                osm_tags=osm_tags, osm_metadata_status=metadata_status,
+            )
         except SQLAlchemyError:
-            details = place_details(candidate, None)
-            details.opening_hours.note = "Mekân kataloğuna erişilemedi. Çalışma saatleri bilinmiyor."
-            details.admission_fee.note = "Mekân kataloğuna erişilemedi. Giriş ücreti bilinmiyor."
+            details = place_details(
+                candidate, None, osm_tags=osm_tags, osm_metadata_status=metadata_status,
+            )
+            if details.opening_hours.status == "unknown":
+                details.opening_hours.note = "Mekân kataloğuna erişilemedi. Çalışma saatleri bilinmiyor."
+            if details.admission_fee.status == "unknown":
+                details.admission_fee.note = "Mekân kataloğuna erişilemedi. Giriş ücreti bilinmiyor."
             return details
 
     @server.tool()
@@ -102,17 +132,18 @@ def create_server(
         ctx: Context,
     ) -> Route:
         """Verilen sırada ORS rotası hesaplar. Metre, saniye ve GeoJSON LineString döndürür."""
-        provider: HeiGIT = ctx.request_context.lifespan_context
-        return await provider_call(provider.route(coordinates, profile))
+        providers: ProviderContext = ctx.request_context.lifespan_context
+        return await provider_call(providers.heigit.route(coordinates, profile))
 
     @server.tool()
     async def validate_itinerary(
         stops: Annotated[list[ItineraryStop], Field(min_length=1, max_length=50)],
         preferences: Preferences | None = None,
         route_profile: Profile | None = None,
+        ending_travel_seconds: Annotated[float | None, Field(ge=0, allow_inf_nan=False)] = None,
     ) -> ItineraryCheck:
-        """Ziyaret saatlerini, durak arası ulaşımı, süreyi, TRY giriş bütçesini, kategori ve erişim tercihlerini kontrol eder."""
-        return validate(stops, preferences or Preferences(), route_profile)
+        """Ziyaret saatlerini, rota uçlarını, süreyi, bütçeyi, kategori ve erişim tercihlerini kontrol eder."""
+        return validate(stops, preferences or Preferences(), route_profile, ending_travel_seconds)
 
     @server.tool()
     async def find_alternatives(
@@ -120,15 +151,23 @@ def create_server(
         limit: Annotated[int, Field(ge=1, le=9)] = 3, near: Coordinate | None = None,
     ) -> AlternativeMatches:
         """Uygun olmayan durağı hariç tutup alternatif adaylar arar. Adayların koşulları ayrıca doğrulanmalıdır."""
-        provider: HeiGIT = ctx.request_context.lifespan_context
-        candidates = await provider_call(provider.search(query, limit=limit + 1, venues_only=True, near=near))
-        return AlternativeMatches(candidates=[place for place in candidates if place.place_id != excluded_place_id][:limit])
+        providers: ProviderContext = ctx.request_context.lifespan_context
+        candidates = await provider_call(
+            providers.heigit.search(query, limit=limit + 1, venues_only=True, near=near)
+        )
+        tags, metadata_status = await providers.osm.tags_for(candidates)
+        enriched = [enriched_candidate(item, tags.get(item.place_id)) for item in candidates]
+        return AlternativeMatches(
+            candidates=[place for place in enriched if place.place_id != excluded_place_id][:limit],
+            osm_metadata_status=metadata_status,
+        )
 
     return server
 
 
 def main() -> None:
-    api_key = MCPSettings().ors_api_key
+    settings = MCPSettings()
+    api_key = settings.ors_api_key
     try:
         catalog = create_engine(
             Settings().database_url,
@@ -138,7 +177,11 @@ def main() -> None:
     except ValidationError:
         catalog = None
     try:
-        create_server(api_key.get_secret_value().strip() if api_key else None, catalog=catalog).run(transport="stdio")
+        create_server(
+            api_key.get_secret_value().strip() if api_key else None,
+            catalog=catalog, overpass_url=settings.osm_overpass_url,
+            nominatim_url=settings.osm_nominatim_url,
+        ).run(transport="stdio")
     finally:
         if catalog is not None:
             catalog.dispose()

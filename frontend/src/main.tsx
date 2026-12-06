@@ -1,6 +1,6 @@
 import { StrictMode, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
-import { CircleAlert, Compass, Heart, Map as MapIcon, MapPin, MessageCircle, Pencil, Route, Search } from 'lucide-react'
+import { ArrowUpRight, CircleAlert, Compass, Heart, Map as MapIcon, MapPin, MessageCircle, Pencil, Route, Search } from 'lucide-react'
 import '@fontsource-variable/manrope'
 import '@fontsource-variable/playfair-display'
 import './styles.css'
@@ -9,6 +9,7 @@ import FavoriteRoutes, { readFavorites, storeFavorites, type Favorite } from './
 import PlanForm from './PlanForm'
 import { PlanNotes, PlanTotals, StopList, ToolActivity } from './PlanDetails'
 import RouteMap from './RouteMap'
+import InspirationGrid from './InspirationGrid'
 
 const NO_STOPS: Stop[] = []
 const NO_CANDIDATES: Candidate[] = []
@@ -90,18 +91,23 @@ function App() {
     if (id && feedback.trim()) void run('revision', () => revisePlan(id, feedback.trim()))
   }
 
-  function clarify(supplement: string, startLocation?: string) {
+  function clarify(supplement: string, location?: string) {
     if (!supplement.trim()) return
+    const locationPreferences: Preferences = {}
+    if (location) {
+      const field = clarification?.clarification_field ?? 'start_location'
+      locationPreferences[field] = location
+    }
     if (followUpContext.current === 'revision' && result?.plan_id) {
       const id = result.plan_id
       void run('revision', () => revisePlan(
         id, `${feedback.trim().slice(0, 2000)}\nEk bilgi: ${supplement}`,
-        startLocation ? { start_location: startLocation } : undefined,
+        Object.keys(locationPreferences).length ? locationPreferences : undefined,
       ))
     } else if (request.current) {
       const { message, preferences } = request.current
       submitPlan(`${message.slice(0, 2000)}\nEk bilgi: ${supplement}`, {
-        ...preferences, ...(startLocation ? { start_location: startLocation } : {}),
+        ...preferences, ...locationPreferences,
       })
     }
   }
@@ -120,7 +126,7 @@ function App() {
           <a className="brand" href="#"><span className="brand-mark"><Compass size={25} strokeWidth={1.75} /></span>
             <span>İstanbul <strong>Mikro Gezi</strong></span>
           </a>
-          <nav aria-label="Ana menü"><a href="#planla">Planlayıcı</a><a href="#rota">Gezi rotası</a></nav>
+          <nav aria-label="Ana menü"><a href="#planla">Planla</a><a href="#rota">Gezi rotası</a><a href="#rotalarim">Rotalarım</a><a href="#favoriler">Favoriler</a></nav>
         </div>
       </header>
       <main className="shell">
@@ -129,8 +135,15 @@ function App() {
             <span className="hero-location"><MapPin size={15} /> İSTANBUL</span>
             <h1 id="page-title">İstanbul Mikro<br />Gezi Planlayıcısı</h1>
             <p>Nereye gitmek istediğini yaz. Durakları ve rotayı birlikte keşfet.</p>
+            <a className="hero-action" href="#planla">Rotanı oluştur <ArrowUpRight size={17} /></a>
           </div>
         </section>
+        <section className="principles" aria-label="İstanbul Mikro özellikleri">
+          <div><span className="principle-number">01</span><strong>Sokağın ritmine sadık</strong><p>Gerçek rota geometrisi ve yürüyüş süreleri.</p></div>
+          <div><span className="principle-number">02</span><strong>Sadece ne istediğini yaz</strong><p>Doğal dilde anlat, agent senin için planlasın.</p></div>
+          <div><span className="principle-number">03</span><strong>Doğrulanmış ve dürüst bilgi</strong><p>Tahmini ve bilinmeyen alanlar açıkça etiketlenir.</p></div>
+        </section>
+        <InspirationGrid />
         <div className="workspace">
           <div className="planner-column">
             <PlanForm disabled={pending !== null} onPlan={submitPlan} />
@@ -180,7 +193,12 @@ function App() {
                 {isFavorite ? 'Favoriden çıkar' : 'Favoriye ekle'}
               </button>
             )}
-            <RouteMap stops={stops} candidates={mapCandidates} selected={selected} onSelect={setSelected} />
+            <RouteMap
+              stops={stops} candidates={mapCandidates}
+              startPoint={result?.start_point} endPoint={result?.end_point}
+              endingRoute={result?.ending_route}
+              selected={selected} onSelect={setSelected}
+            />
             {!result && !clarification && !pending && !error && (
               <div className="empty-state"><span className="empty-icon"><Route size={23} /></span>
                 <div><strong>Rotan burada görünecek</strong><p>Gezini planladığında durakları harita üzerinde görebilirsin.</p></div>

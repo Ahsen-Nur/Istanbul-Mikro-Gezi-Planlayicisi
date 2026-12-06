@@ -11,6 +11,7 @@ from .contracts import (
     Preferences,
     Profile,
 )
+from .osm import matches_category_preference
 
 ISTANBUL = ZoneInfo("Europe/Istanbul")
 FAILED, UNKNOWN, PASSED = CheckStatus.FAILED, CheckStatus.UNKNOWN, CheckStatus.PASSED
@@ -24,11 +25,15 @@ def _covered(start: datetime, end: datetime, hours: list[OpeningWindow]) -> bool
         day = first_day + timedelta(days=offset)
         for window in hours:
             if day.weekday() == window.weekday:
-                closing_day = day + timedelta(days=int(window.closes < window.opens))
-                intervals.append((
-                    datetime.combine(day, window.opens, ISTANBUL).astimezone(UTC),
-                    datetime.combine(closing_day, window.closes, ISTANBUL).astimezone(UTC),
-                ))
+                opens = datetime.combine(day, window.opens, ISTANBUL)
+                closes = (
+                    opens + timedelta(days=1) if window.full_day
+                    else datetime.combine(
+                        day + timedelta(days=int(window.closes < window.opens)),
+                        window.closes, ISTANBUL,
+                    )
+                )
+                intervals.append((opens.astimezone(UTC), closes.astimezone(UTC)))
 
     covered_until = start
     for opens, closes in sorted(intervals):
@@ -42,11 +47,12 @@ def _covered(start: datetime, end: datetime, hours: list[OpeningWindow]) -> bool
 
 def validate(
     stops: list[ItineraryStop], preferences: Preferences, route_profile: Profile | None,
+    ending_travel_seconds: float | None = None,
 ) -> ItineraryCheck:
     findings: list[Finding] = []
     known_admission = Decimal(0)
     missing_fee = False
-    preferred_categories = {item.casefold() for item in preferences.preferred_categories}
+    preferred_categories = preferences.preferred_categories
     first_arrival = stops[0].arrival.astimezone(UTC)
     last_departure = first_arrival
     trip_end = first_arrival
@@ -75,15 +81,28 @@ def validate(
         else:
             missing_fee = True
 
-        if preferred_categories and (stop.category is None or stop.category.casefold() not in preferred_categories):
-            status = UNKNOWN if stop.category is None else FAILED
-            findings.append(Finding(code="category", status=status, message="Durak için kategori tercihi doğrulanamadı.", stop_index=index))
+        if preferred_categories and stop.category is None:
+            findings.append(Finding(
+                code="category_unknown", status=UNKNOWN,
+                message="Durak için kategori tercihi doğrulanamadı.", stop_index=index,
+            ))
+        elif preferred_categories and not matches_category_preference(
+            preferred_categories, [stop.category]
+        ):
+            findings.append(Finding(
+                code="category_preference", status=PASSED,
+                message="Durak doğrulanmış olsa da tercih edilen kategorilerle eşleşmiyor.", stop_index=index,
+            ))
         if preferences.wheelchair_required and stop.wheelchair_accessible is not True:
             status = UNKNOWN if stop.wheelchair_accessible is None else FAILED
             findings.append(Finding(code="accessibility", status=status, message="Durağın tekerlekli sandalye erişimi doğrulanamadı.", stop_index=index))
 
     initial_travel = stops[0].inbound_travel_seconds or 0
-    scheduled_minutes = ((trip_end - first_arrival).total_seconds() + initial_travel) / 60
+    ending_travel = ending_travel_seconds or 0
+    trip_end += timedelta(seconds=ending_travel)
+    scheduled_minutes = (
+        (trip_end - first_arrival).total_seconds() + initial_travel
+    ) / 60
     plan_start = first_arrival - timedelta(seconds=initial_travel)
     if (
         (preferences.earliest_start is not None and plan_start < preferences.earliest_start)

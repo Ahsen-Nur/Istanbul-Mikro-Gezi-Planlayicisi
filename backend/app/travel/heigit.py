@@ -19,7 +19,7 @@ BASE_URL = "https://api.heigit.org"
 ATTRIBUTION = "© openrouteservice.org by HeiGIT | Map data © OpenStreetMap contributors"
 SEARCH_URL = "https://playground.heigit.org/"
 BOUNDS = {"min_lon": 27.95, "max_lon": 30.02, "min_lat": 40.75, "max_lat": 41.65}
-TRANSIENT_STATUSES = {500, 502, 503, 504}
+TRANSIENT_STATUSES = {408, 500, 502, 503, 504}
 
 
 class ProviderError(Exception):

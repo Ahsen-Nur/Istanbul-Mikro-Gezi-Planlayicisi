@@ -71,6 +71,7 @@ Kök dizindeki `.env.example`, yerel PostgreSQL ve backend servis ayarlarını i
 - **Rota ve konum.** Güncel HeiGIT taban adresi `https://api.heigit.org` üzerinden `GET /pelias/v1/search` ve `POST /openrouteservice/v2/directions/{profile}/geojson` kullanılır. Ham anahtar `Authorization` başlığında iletilir. Rota başına en fazla 50 nokta kabul edilir. Standard pano örneğinde günlük 2.000 Directions ve 3.000 Geocoding isteği yer alır. Uygulamada etkin günlük ve varsa dakikalık sınırlar, ilgili anahtar ve uç için HeiGIT panosundan doğrulanmalı. Kota hataları otomatik tekrar edilmez. [Güncel API örnekleri](https://playground.heigit.org/) · [Barındırılan API kısıtları](https://giscience.github.io/openrouteservice/hosted-api-restrictions) · [HeiGIT kota açıklaması](https://ask.openrouteservice.org/t/quota-exceeded-on-directions-while-dashboard-shows-full-quota-standard-key/8068) · [Hesap planları](https://account.heigit.org/info/plans)
 - **Rota ve konum atfı.** Sunucu "© openrouteservice.org by HeiGIT | Map data © OpenStreetMap contributors" atfını sonuçla birlikte döndürür. Sonuçları gösterirken atfı görünür tutun ve Pelias sonucunda belirtilen kaynak veri kümesinin lisansına uyun. HeiGIT, güncel API sonuçlarının CC BY-SA 4.0 kapsamında olduğunu belirtiyor. OSM verisi için ODbL atıf ve paylaşım koşulları ayrıca geçerlidir. [HeiGIT kullanım koşulları](https://account.heigit.org/info/tos) · [HeiGIT lisans açıklaması](https://ask.openrouteservice.org/t/free-plan-in-an-app-with-a-paid-tier-license-cc-by-sa-4-0-personal-data-and-attribution-questions/8079) · [OSM lisansı](https://www.openstreetmap.org/copyright)
 - **Mekân bilgileri.** Çalışma saatleri, ücret ve erişilebilirlik bilgileri için her alanın kaynağı ve son doğrulanma zamanı saklanacak. Kaynağı doğrulanamayan alanlar bilinmiyor olarak gösterilecek. Tahmini ziyaret süresi planlama varsayımı olarak işaretlenecek.
+- **OSM mekân zenginleştirmesi.** Pelias aramasından gelen OpenStreetMap nesne kimlikleri, mevcut MCP araçları içinde Overpass API ile toplu sorgulanır. Overpass kullanılamadığında yalnızca bu kimlikler Nominatim lookup ile yedek olarak sorgulanır; sonuçlar kullanıcı cache dizinindeki SQLite önbelleğinde yedi gün saklanır ve istekler en az 1,1 saniye aralıkla sınırlandırılır. Tanınan turistik mekân türleri ve desteklenen açılış saati/ücret etiketleri kullanılır; bulunmayan veya çözümlenemeyen bilgiler doğrulanmış sayılmaz. Her iki servis kullanılamadığında doğrulanmamış işletmeler gezi durağı olarak sunulmaz. OpenStreetMap verisi ODbL kapsamındadır; atıf ve lisans koşulları geçerlidir. Canlı servis erişimi ve veri kapsamı ortama göre değişebilir.
 
 ## Yapılandırma ve test
 
@@ -89,5 +90,7 @@ npm --prefix frontend run build
 npm --prefix frontend exec -- playwright install chromium
 npm --prefix frontend test
 ```
+
+Backend test komutu paket kurulumu sonrasında çalıştırılır; bağımsız çalıştırmak için `cd backend` ile backend dizinine geçip `python -m unittest discover -s tests -v` kullanın.
 
 PostgreSQL entegrasyon testi ve migration kontrolleri için [backend rehberine](backend/README.md), beş dakikalık sunum için [demo akışına](docs/demo.md) bakın.

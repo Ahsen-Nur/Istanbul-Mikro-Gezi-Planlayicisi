@@ -17,11 +17,19 @@ Depo kökünde çalıştır. Senaryo testleri LLM ve servis yanıtlarını kontr
 ```sh
 .venv/bin/python -m unittest discover -s backend/tests -p 'test_planner_api.py' -k test_search_uses_one_tool
 .venv/bin/python -m unittest discover -s backend/tests -p 'test_planner_api.py' -k test_complete_plan_passes_validation
-.venv/bin/python -m unittest discover -s backend/tests -p 'test_planner_api.py' -k test_replans_when_category_fails
+.venv/bin/python -m unittest discover -s backend/tests -p 'test_planner_api.py' -k test_llm_selector_uses_search_result_to_choose_next_mcp_tool
+.venv/bin/python -m unittest discover -s backend/tests -p 'test_planner_api.py' -k test_invalid_llm_tool_and_query_fall_back_without_calling_them
+.venv/bin/python -m unittest discover -s backend/tests -p 'test_planner_api.py' -k test_agent_tool_step_limit_stops_discovery_safely
 .venv/bin/python -m unittest discover -s backend/tests -p 'test_planner_api.py' -k test_route_failure_replans_and_validates_replacement
 .venv/bin/python -m unittest discover -s backend/tests -p 'test_planner_api.py' -k test_greeting_works_without_llm_database_or_tools
 .venv/bin/python -m unittest discover -s backend/tests -p 'test_mcp_tools.py' -k test_protocol_errors_and_empty_result
 curl -i -H 'Content-Type: application/json' -d '{"message":" "}' http://127.0.0.1:8000/api/v1/plans
 ```
+
+## Sunum notlarÄ±
+
+Akisi `React/Leaflet -> FastAPI -> Planner -> MCP Client -> FastMCP Server -> 6 MCP araci` olarak anlatin. Gemini, kesfedilen arac semalarini, izinli araclari, kullanici istegini ve guncel state/sonuclari gorerek arama asamasinda `search_places`, `find_alternatives` veya `done` karari verir. Kararlar ve argumanlar dogrulanir; LLM secimi basarisiz/gecersizse deterministik Planner fallback'i kullanilir. `done`, zorunlu detay, rota ve itinerary dogrulamasini atlayamaz. Geocoding, detay, rota ve dogrulama cagrilari Planlayici'nin gerekli-asama akisi ile surer. Yerlesik MCP function calling kullanilmaz. Limitler: en fazla 3 LLM arac karari, 16 kesif adimi, 50 toplam MCP cagrisi, 90 saniye ve 3 rota/dogrulama turu. 3-8 durak hedefi (varsayilan 5), ayri baslangic/bitis ve baslangica donus PlanResult icinde gorunur.
+
+Katalogda saat, Ã¼cret veya eriÅŸilebilirlik iÃ§in kaynak/doÄŸrulama zamanÄ± yoksa veri `unknown`; eskiyse `stale`; kategoriye dayalÄ± ziyaret sÃ¼resi `estimated` kalÄ±r. Bu kanÄ±tlar tamamlanmadÄ±ÄŸÄ±nda arayÃ¼z `partial` planÄ± ve eksik durak nedenlerini gÃ¶sterir. GerÃ§ek servis smoke testleri mock senaryolardan ayrÄ± deÄŸerlendirilmelidir.
 
 Hata testinde bilinmeyen sorgu boş liste döndürür, geçersiz argüman reddedilir ve kota yanıtı ham sağlayıcı içeriğini göstermez. Tam plan senaryosunda doğrulanmış saatler test kataloğunda tanımlıdır. Canlı katalog boşsa aynı gezi doğrulanamayan saatler nedeniyle taslak olabilir.

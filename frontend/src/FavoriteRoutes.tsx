@@ -32,7 +32,8 @@ interface Props {
 
 export default function FavoriteRoutes({ favorites, activeId, disabled, onOpen, onRemove }: Props) {
   return (
-    <section className="panel favorites-panel" aria-labelledby="favorites-title">
+    <section className="panel favorites-panel" id="rotalarim" aria-labelledby="favorites-title">
+      <span id="favoriler" className="anchor-target" aria-hidden="true" />
       <div className="section-heading">
         <span className="heading-icon"><Heart size={20} /></span>
         <h2 id="favorites-title">Favori gezi rotaları</h2>

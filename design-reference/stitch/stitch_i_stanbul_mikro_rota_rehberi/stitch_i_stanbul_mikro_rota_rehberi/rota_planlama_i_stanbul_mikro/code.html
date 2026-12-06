@@ -1,0 +1,393 @@
+<!DOCTYPE html><html lang="tr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rota Planlama — İstanbul Mikro</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#1F6E43',
+        'on-success': '#FFFFFF',
+        'success-container': '#E3F2E8',
+        'on-success-container': '#0B3B20',
+        'warning': '#9A5B13',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FDF1E0',
+        'on-warning-container': '#5A3204',
+        'light-primary': '#1B4332',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E6EFEA',
+        'light-on-primary-container': '#0E3727',
+        'light-secondary': '#A13F26',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFEDE9',
+        'light-on-secondary-container': '#741F08',
+        'light-tertiary': '#401B1B',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#F5E6E5',
+        'light-on-tertiary-container': '#401B1B',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FBF9F5',
+        'light-on-background': '#1B1C1A',
+        'light-surface': '#FBF9F5',
+        'light-surface-dim': '#EAE8E4',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F5F3EF',
+        'light-surface-container': '#EFEEEA',
+        'light-surface-container-high': '#EAE8E4',
+        'light-surface-container-highest': '#E4E2DE',
+        'light-on-surface': '#1B1C1A',
+        'light-surface-variant': '#DDE4DE',
+        'light-on-surface-variant': '#414844',
+        'light-outline': '#717973',
+        'light-outline-variant': '#D5D4CE',
+        'light-inverse-surface': '#1B1C1A',
+        'light-inverse-on-surface': '#F5F3EF',
+        'light-inverse-primary': '#A5D0B9',
+        'light-shadow': '#000000',
+        'light-scrim': '#0E1A14',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Playfair Display"', 'sans-serif'],
+        'headline': ['"Playfair Display"', 'sans-serif'],
+        'title': ['"Raleway"', 'sans-serif'],
+        'body': ['"Raleway"', 'sans-serif'],
+        'label': ['"Raleway"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['52px', { lineHeight: '58px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'headline-md': ['26px', { lineHeight: '32px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&amp;family=Raleway:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body min-h-[1024px] flex flex-col antialiased" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Shared App Header -->
+  <header class="sticky top-0 z-40 bg-light-surface-container-lowest border-b border-light-outline-variant">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <a href="../ana-sayfa/AnaSayfa.html" class="flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded">
+        <span class="w-9 h-9 rounded bg-light-primary text-light-on-primary flex items-center justify-center">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">explore</span>
+        </span>
+        <span class="font-headline text-title-lg text-light-on-surface tracking-tight" data-design-text-token="title-lg">İstanbul Mikro</span>
+      </a>
+
+      <nav aria-label="Ana menü" class="hidden md:flex items-center gap-1">
+        <a href="RotaPlanlama.html" aria-current="page" class="px-4 py-2 rounded font-label text-label-lg bg-light-primary-container text-light-on-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">Planlayıcı</a>
+        <a href="../rotalarim/Rotalarim.html" class="px-4 py-2 rounded font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">Rotalarım</a>
+        <a href="../favoriler/Favoriler.html" class="px-4 py-2 rounded font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">Favoriler</a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <button type="button" aria-label="Kullanıcı profili: Elif Demir" class="inline-flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full border border-light-outline-variant bg-light-surface-container-low hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+          <span class="w-7 h-7 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center font-label text-label-md">ED</span>
+          <span class="hidden sm:inline font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Elif Demir</span>
+        </button>
+        <button type="button" id="mobile-menu-btn" aria-label="Menüyü aç" aria-expanded="false" class="md:hidden inline-flex items-center justify-center w-10 h-10 rounded border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+          <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+        </button>
+      </div>
+    </div>
+
+    <nav id="mobile-nav" aria-label="Mobil menü" class="hidden md:hidden border-t border-light-outline-variant bg-light-surface-container-lowest px-4 py-3 flex-col gap-1">
+      <a href="RotaPlanlama.html" aria-current="page" class="px-3 py-2.5 rounded font-label text-label-lg bg-light-primary-container text-light-on-primary-container">Planlayıcı</a>
+      <a href="../rotalarim/Rotalarim.html" class="px-3 py-2.5 rounded font-label text-label-lg text-light-on-surface hover:bg-light-surface-container-low">Rotalarım</a>
+      <a href="../favoriler/Favoriler.html" class="px-3 py-2.5 rounded font-label text-label-lg text-light-on-surface hover:bg-light-surface-container-low">Favoriler</a>
+    </nav>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+
+      <!-- Left Column: Planner Form -->
+      <section class="lg:col-span-7 flex flex-col gap-6">
+        <div class="flex flex-col gap-2 border-b border-light-outline-variant pb-5">
+          <span class="font-label text-label-md text-light-secondary uppercase tracking-wider" data-design-text-token="label-md">Rota Planlayıcı</span>
+          <h1 class="font-headline text-headline-lg-mobile sm:text-headline-lg text-light-on-surface text-balance" data-design-text-token="headline-lg">
+            Bugünkü İstanbul yürüyüşünü kurgula
+          </h1>
+          <p class="font-body text-body-md text-light-on-surface-variant max-w-prose" data-design-text-token="body-md">
+            Süreni, başlangıç noktanı ve ilgini çeken temaları paylaş; sokak ağına uygun gerçek durakları senin için sıralayalım.
+          </p>
+        </div>
+
+        <form action="../rota-sonuclari/RotaSonuclari.html" method="get" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-5 sm:p-8 flex flex-col gap-6">
+
+          <!-- Gezi isteğin -->
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <label for="trip-prompt" class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Gezi isteğin</label>
+              <button type="button" id="fill-example-btn" class="font-label text-label-md text-light-secondary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary rounded">
+                Örnek isteği doldur
+              </button>
+            </div>
+            <textarea id="trip-prompt" name="prompt" rows="4" placeholder="Üç saatim var. Karaköy&#39;den başlayıp deniz kenarında bitecek, mimari ağırlıklı sakin bir yürüyüş istiyorum." class="w-full rounded border border-light-outline-variant bg-light-surface px-4 py-3 font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary">Üç saatim var. Karaköy&#39;den başlayıp deniz kenarında bitecek, mimari ağırlıklı sakin bir yürüyüş istiyorum.</textarea>
+            <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+              Süre, yürüyüş temposu ve görmek istediğin atmosferi kendi cümlelerinle yazabilirsin.
+            </span>
+          </div>
+
+          <!-- Başlangıç ve Bitiş Noktaları + Değiştir Butonu -->
+          <div class="flex flex-col gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-3 items-end">
+              <!-- Başlangıç noktası -->
+              <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Başlangıç noktası</span>
+                <div class="relative flex items-center">
+                  <span aria-hidden="true" class="material-symbols-outlined absolute left-3.5 text-light-primary text-title-md">trip_origin</span>
+                  <input id="start-location" type="search" value="Karaköy Vapur İskelesi" placeholder="Semt, iskele veya durak ara" class="w-full rounded border border-light-outline-variant bg-light-surface pl-10 pr-3.5 py-2.5 font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                </div>
+              </label>
+
+              <!-- Swap button -->
+              <div class="flex justify-center sm:pb-0.5">
+                <button type="button" id="swap-locations-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Başlangıç ve bitiş noktalarını değiştir" title="Başlangıç ve bitiş noktalarını değiştir" class="inline-flex items-center justify-center w-10 h-10 rounded-full border border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-title-lg" aria-hidden="true">swap_horiz</span>
+                </button>
+              </div>
+
+              <!-- Bitiş noktası -->
+              <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Bitiş noktası <span class="text-light-on-surface-variant font-normal">(isteğe bağlı)</span></span>
+                <div class="relative flex items-center">
+                  <span aria-hidden="true" class="material-symbols-outlined absolute left-3.5 text-light-secondary text-title-md">flag</span>
+                  <input id="end-location" type="search" value="Tophane Sahil / İstanbul Modern" placeholder="Örn. Kabataş veya boş bırak" class="w-full rounded border border-light-outline-variant bg-light-surface pl-10 pr-3.5 py-2.5 font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+                </div>
+              </label>
+            </div>
+
+            <!-- Başlangıç noktasına geri dön -->
+            <label class="inline-flex items-center gap-2.5 self-start cursor-pointer pt-1">
+              <input type="checkbox" id="return-to-start" class="w-4 h-4 rounded border-light-outline-variant text-light-primary focus:ring-light-primary">
+              <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">İsteğe bağlı: Başlangıç noktasına geri dön</span>
+            </label>
+          </div>
+
+          <!-- Gezi tercihlerin -->
+          <div class="flex flex-col gap-3 pt-2 border-t border-light-outline-variant">
+            <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Gezi tercihlerin</span>
+            <div class="flex flex-wrap gap-2.5" role="group" aria-label="Gezi tercihleri">
+              <button type="button" data-component-id="chip-filter-selected" data-component-type="chip" data-component-variant="filter" aria-pressed="true" class="pref-chip inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-light-secondary bg-light-secondary-container text-light-on-secondary-container font-label text-label-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">check</span>
+                <span data-design-text-token="label-md">Tarih</span>
+              </button>
+              <button type="button" data-component-id="chip-filter-selected" data-component-type="chip" data-component-variant="filter" aria-pressed="true" class="pref-chip inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-light-secondary bg-light-secondary-container text-light-on-secondary-container font-label text-label-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">check</span>
+                <span data-design-text-token="label-md">Mimari</span>
+              </button>
+              <button type="button" data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" class="pref-chip inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-md">Lezzet</span>
+              </button>
+              <button type="button" data-component-id="chip-filter-selected" data-component-type="chip" data-component-variant="filter" aria-pressed="true" class="pref-chip inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-light-secondary bg-light-secondary-container text-light-on-secondary-container font-label text-label-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">check</span>
+                <span data-design-text-token="label-md">Manzara</span>
+              </button>
+              <button type="button" data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" class="pref-chip inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-md">Sanat</span>
+              </button>
+              <button type="button" data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" class="pref-chip inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-md">Kültür</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Durak sayısı slider (3-8) -->
+          <div class="flex flex-col gap-3 pt-2 border-t border-light-outline-variant">
+            <div class="flex items-center justify-between">
+              <label for="stop-count" class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Durak sayısı</label>
+              <span id="stop-count-value" class="px-3 py-1 rounded-full bg-light-primary-container text-light-on-primary-container font-mono text-mono-sm tabular-nums">6 durak</span>
+            </div>
+            <input id="stop-count" type="range" min="3" max="8" value="6" class="w-full accent-light-primary cursor-pointer">
+            <div class="flex justify-between font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+              <span>3</span>
+              <span>4</span>
+              <span>5</span>
+              <span>6</span>
+              <span>7</span>
+              <span>8</span>
+            </div>
+          </div>
+
+          <!-- Submit CTA -->
+          <div class="pt-2">
+            <button type="submit" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="w-full inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-opacity duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">auto_awesome</span>
+              <span data-design-text-token="label-lg">Rotamı oluştur.</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Right Column: Editorial Context & Real Location Preview -->
+      <aside class="lg:col-span-5 flex flex-col gap-6">
+        <div class="rounded-md border border-light-outline-variant bg-light-surface-container-low overflow-hidden">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBQUt-ZRi3CK2X4RxyX1dGr5dbykmSN5z-eWkFfoVvlpGFM3YQoO32QPV_Vyz4mbCWkUXrJgQbJnOy12sL-6kOPA8oQ73fCSSpWammXCM5I0tWaDabnA1aPW0rGVT05Kbo6fgyfa37zHj4kKeq4AWRPm6zwagTKNN0JyedP5bzug4zezC4uzxAghNHwsy5L4h6mYuSg3AUm10yWSGc0dcJEvk2JarFP0sedlHr9DeeCp2_naRDOZ3S1BiOy" alt="Karaköy İskelesi ve sahil yürüyüş yolu" class="w-full h-56 object-cover">
+          <div class="p-6 flex flex-col gap-4">
+            <span class="font-label text-label-md text-light-secondary" data-design-text-token="label-md">BÖLGE ÖNİZLEMESİ · KARAKÖY &amp; GALATA</span>
+            <h2 class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Rota nasıl oluşturulur?</h2>
+            <ul class="flex flex-col gap-3 font-body text-body-md text-light-on-surface-variant">
+              <li class="flex items-start gap-2.5">
+                <span class="material-symbols-outlined text-light-primary text-title-md mt-0.5" aria-hidden="true">psychology</span>
+                <span>Doğal dildeki isteğin zaman, tempo ve mimari odaklarına ayrıştırılır.</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <span class="material-symbols-outlined text-light-primary text-title-md mt-0.5" aria-hidden="true">directions_walk</span>
+                <span>Duraklar arası mesafe gerçek yürüyüş sokak ağı üzerinden hesaplanır.</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <span class="material-symbols-outlined text-light-primary text-title-md mt-0.5" aria-hidden="true">verified_user</span>
+                <span>Doğrulanamayan ziyaret süreleri veya kapalı mekan bilgileri açıkça belirtilir.</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </aside>
+
+    </div>
+  </main>
+
+  <!-- Shared App Footer -->
+  <footer class="border-t border-light-outline-variant bg-light-surface-container-low mt-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div class="flex flex-col gap-1">
+        <span class="font-headline text-title-md text-light-on-surface">İstanbul Mikro</span>
+        <span class="font-body text-body-sm text-light-on-surface-variant">Yapay zekâ destekli kişisel şehir rehberi ve mikro rota planlayıcı.</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-6 font-label text-label-md text-light-on-surface-variant">
+        <a href="RotaPlanlama.html" class="hover:text-light-on-surface">Planlayıcı</a>
+        <a href="../rotalarim/Rotalarim.html" class="hover:text-light-on-surface">Rotalarım</a>
+        <a href="../favoriler/Favoriler.html" class="hover:text-light-on-surface">Favoriler</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const menuBtn = document.getElementById('mobile-menu-btn');
+    const mobileNav = document.getElementById('mobile-nav');
+    if (menuBtn && mobileNav) {
+      menuBtn.addEventListener('click', () => {
+        const isHidden = mobileNav.classList.contains('hidden');
+        mobileNav.classList.toggle('hidden', !isHidden);
+        mobileNav.classList.toggle('flex', isHidden);
+        menuBtn.setAttribute('aria-expanded', String(isHidden));
+      });
+    }
+
+    const swapBtn = document.getElementById('swap-locations-btn');
+    const startInput = document.getElementById('start-location');
+    const endInput = document.getElementById('end-location');
+    if (swapBtn && startInput && endInput) {
+      swapBtn.addEventListener('click', () => {
+        const temp = startInput.value;
+        startInput.value = endInput.value;
+        endInput.value = temp;
+      });
+    }
+
+    const slider = document.getElementById('stop-count');
+    const sliderLabel = document.getElementById('stop-count-value');
+    if (slider && sliderLabel) {
+      slider.addEventListener('input', () => {
+        sliderLabel.textContent = `${slider.value} durak`;
+      });
+    }
+
+    document.querySelectorAll('.pref-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const isPressed = chip.getAttribute('aria-pressed') === 'true';
+        chip.setAttribute('aria-pressed', String(!isPressed));
+        if (!isPressed) {
+          chip.classList.remove('border-light-outline-variant', 'bg-light-surface-container-lowest', 'text-light-on-surface');
+          chip.classList.add('border-light-secondary', 'bg-light-secondary-container', 'text-light-on-secondary-container');
+          if (!chip.querySelector('.material-symbols-outlined')) {
+            const icon = document.createElement('span');
+            icon.className = 'material-symbols-outlined text-body-md';
+            icon.setAttribute('aria-hidden', 'true');
+            icon.textContent = 'check';
+            chip.prepend(icon);
+          }
+        } else {
+          chip.classList.add('border-light-outline-variant', 'bg-light-surface-container-lowest', 'text-light-on-surface');
+          chip.classList.remove('border-light-secondary', 'bg-light-secondary-container', 'text-light-on-secondary-container');
+          const icon = chip.querySelector('.material-symbols-outlined');
+          if (icon) icon.remove();
+        }
+      });
+    });
+
+    const fillBtn = document.getElementById('fill-example-btn');
+    const tripPrompt = document.getElementById('trip-prompt');
+    if (fillBtn && tripPrompt) {
+      fillBtn.addEventListener('click', () => {
+        tripPrompt.value = "Üç saatim var. Karaköy'den başlayıp deniz kenarında bitecek, mimari ağırlıklı sakin bir yürüyüş istiyorum.";
+        tripPrompt.focus();
+      });
+    }
+  </script>
+
+
+</body></html>
