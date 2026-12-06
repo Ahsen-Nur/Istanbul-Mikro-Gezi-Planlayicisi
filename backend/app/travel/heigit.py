@@ -5,6 +5,8 @@ from typing import Annotated, Literal
 import httpx
 from pydantic import BaseModel, Field, ValidationError
 
+from .geography import in_istanbul
+
 from .contracts import (
     Coordinate,
     LineString,
@@ -39,6 +41,10 @@ class PeliasProperties(BaseModel):
     label: str | None = None
     source: str | None = None
     category: list[str] | str | None = None
+    region: str | None = None
+    region_a: str | None = None
+    county: str | None = None
+    borough: str | None = None
 
 
 class PeliasFeature(BaseModel):
@@ -133,6 +139,7 @@ class HeiGIT:
                 candidates[props.gid] = PlaceCandidate(
                     place_id=props.gid, name=props.name, address_label=props.label,
                     coordinate=coordinate, categories=categories,
+                    region=props.region or props.region_a, district=props.county or props.borough,
                     source=Source(
                         provider="heigit-pelias", url=SEARCH_URL, attribution=ATTRIBUTION,
                         dataset=props.source, retrieved_at=retrieved_at,
@@ -140,7 +147,7 @@ class HeiGIT:
                 )
         except ValidationError:
             raise ProviderError("provider_invalid_response", "Konum verisi okunamadı.") from None
-        return list(candidates.values())[:limit]
+        return [item for item in candidates.values() if in_istanbul(item)][:limit]
 
     async def route(self, coordinates: list[Coordinate], profile: Profile) -> Route:
         response = await self._request(

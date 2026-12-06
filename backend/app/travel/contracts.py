@@ -35,11 +35,15 @@ class PlaceCandidate(BaseModel):
     address_label: str | None = None
     coordinate: Coordinate
     categories: list[str] = Field(default_factory=list)
+    region: str | None = None
+    district: str | None = None
     source: Source
 
 
 class PlaceMatches(BaseModel):
     candidates: list[PlaceCandidate]
+    notices: list[str] = Field(default_factory=list)
+    discovery_source: Literal["pelias", "overpass", "heigit-poi"] | None = None
     osm_metadata_status: Literal["not_requested", "available", "unavailable"] = "not_requested"
 
 
@@ -87,6 +91,9 @@ class PlaceDetails(BaseModel):
     opening_hours: Observation[list[OpeningWindow]]
     admission_fee: Observation[AdmissionFee]
     wheelchair_accessible: Observation[bool]
+    wifi: Observation[bool] = Field(default_factory=Observation)
+    power_outlets: Observation[bool] = Field(default_factory=Observation)
+    laptop_friendly: Observation[bool] = Field(default_factory=Observation)
 
 
 class LineString(BaseModel):

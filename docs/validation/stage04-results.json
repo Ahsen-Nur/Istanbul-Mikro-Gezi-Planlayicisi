@@ -1,0 +1,816 @@
+{
+  "schema_version": 1,
+  "audit_date": "2026-12-07",
+  "baseline_commit": "d7bc25ec1fb458dd4380aae05ba92a6a9c7cd83f",
+  "working_branch": "codex/final-integration",
+  "working_tree_uncommitted": true,
+  "live_llm_model": "gemini-3.1-flash-lite",
+  "provenance": {
+    "input": "/tmp/istanbul-stage04/live-release.json",
+    "input_sha256": "82a6160c722f1be17923682c5bee2216f73f9c04df51547b7ec3d88fb017de05",
+    "curation": "Yalnızca izinli teknik alanlar alındı; ham yanıt, prompt, argüman, koordinat, anahtar ve bağlantı dizeleri aktarılmadı. SHA256 bir imza veya bağımsız doğrulama değildir. Kayıtlar Aşama 04 boyunca farklı anlarda alınmıştır; süreler güncel performans garantisi değildir."
+  },
+  "automatic_checks": [
+    {
+      "id": "backend-stage04",
+      "source": "backend-verified.log",
+      "tests": 90,
+      "passed": 89,
+      "skipped": 1,
+      "scope": "Kontrollü sağlayıcı/LLM; gerçek MCP stdio; PostgreSQL varsayılan koşuda atlanır.",
+      "source_sha256": "98fe31414dc898ab74b8e98f3ec1de5050c0f212d5a464ce61d45fa35d3aa3ea"
+    },
+    {
+      "id": "postgres-stage04",
+      "source": "postgres-final.log",
+      "tests": 1,
+      "passed": 1,
+      "migration": "0004 (head)",
+      "schema_check": "No new upgrade operations detected.",
+      "scope": "İzole gerçek PostgreSQL mikro_gezi_stage04_test; LLM/sağlayıcı kontrollü.",
+      "source_sha256": "61fde33c3a5ead65607d9a0cb9bf652f8e4deffca2adb0b65aaadc6847ac578f"
+    },
+    {
+      "id": "frontend-stage04",
+      "source": "frontend-final.log",
+      "tests": 8,
+      "passed": 8,
+      "scope": "Gerçek Chromium; REST ve harita karoları mock.",
+      "source_sha256": "b7f519c6182a07883bfcf10e9939311f49898cc4c7b5abfaad6c77aeb3d63b93"
+    },
+    {
+      "id": "build-stage04",
+      "source": "build-verified.log",
+      "scope": "tsc --noEmit ve Vite production build; başarılı.",
+      "source_sha256": "78cfa0c2b814097c7981d9eeffe42a0a38dced029f9ee8e3270aac7acfcef977"
+    },
+    {
+      "id": "status-stage05",
+      "source": "status-audit.log",
+      "tests": 5,
+      "passed": 5,
+      "scope": "Yeni tam kaynaklı ready testi, mevcut ready/partial/failed ve altı araç kontrolü; gerçek MCP, kontrollü LLM/sağlayıcı.",
+      "source_sha256": "09b8419b1090c5d6fe4cfa2da00d3e7338202db9210236938be43a3eee001ab6"
+    }
+  ],
+  "live_cases": [
+    {
+      "test": 1,
+      "test_type": "live_application_and_real_mcp",
+      "request": "Selam!",
+      "http_status": 200,
+      "elapsed_seconds": 0.02,
+      "api_elapsed_seconds": null,
+      "kind": "answer",
+      "plan_status": null,
+      "requested_stops": null,
+      "actual_stops": 0,
+      "missing_stops": 0,
+      "candidate_count": 0,
+      "estimated_trip_minutes": null,
+      "estimated_admission_try": null,
+      "run_id": null,
+      "tool_counts": {},
+      "tool_call_count": 0,
+      "tool_status_counts": {},
+      "venue_names": [],
+      "source_providers": [],
+      "fact_status_counts": {},
+      "validation_codes": [],
+      "selector_status": null,
+      "selector_fallback_reason": null,
+      "decisions": [],
+      "search_observations": [],
+      "budget_rejection_count": 0,
+      "explanation": "Araç gerektirmeyen selam yanıtlandı.",
+      "mcp_failure": null,
+      "first_tool_started_at_utc": null
+    },
+    {
+      "test": 2,
+      "test_type": "live_application_and_real_mcp",
+      "request": "Fatih ilçesinde bulunan kafeleri listele.",
+      "http_status": 200,
+      "elapsed_seconds": 13.54,
+      "api_elapsed_seconds": null,
+      "kind": "locations",
+      "plan_status": null,
+      "requested_stops": null,
+      "actual_stops": 0,
+      "missing_stops": 0,
+      "candidate_count": 5,
+      "estimated_trip_minutes": null,
+      "estimated_admission_try": null,
+      "run_id": "c5420285-676c-497b-bb46-dc28ba296266",
+      "tool_counts": {
+        "search_places": 1
+      },
+      "tool_call_count": 1,
+      "tool_status_counts": {
+        "succeeded": 1
+      },
+      "venue_names": [],
+      "source_providers": [
+        "heigit-poi"
+      ],
+      "fact_status_counts": {},
+      "validation_codes": [],
+      "selector_status": "not_used",
+      "selector_fallback_reason": null,
+      "decisions": [],
+      "search_observations": [],
+      "budget_rejection_count": 0,
+      "explanation": "Tek araçla beş gerçek kafe listelendi; rota oluşturulmadı.",
+      "mcp_failure": null,
+      "first_tool_started_at_utc": "2026-12-06T21:39:07.764909Z"
+    },
+    {
+      "test": 3,
+      "test_type": "live_application_and_real_mcp",
+      "request": "Kadıköy'de iki saatlik, üç duraklı bir sahil ve kafe gezisi planla.",
+      "http_status": 200,
+      "elapsed_seconds": 19.91,
+      "api_elapsed_seconds": null,
+      "kind": "plan",
+      "plan_status": "partial",
+      "requested_stops": 3,
+      "actual_stops": 3,
+      "missing_stops": 0,
+      "candidate_count": 0,
+      "estimated_trip_minutes": 102,
+      "estimated_admission_try": null,
+      "run_id": "18ef154d-180a-4f74-897d-cba01cf3a6bc",
+      "tool_counts": {
+        "geocode_location": 1,
+        "search_places": 4,
+        "get_route": 4,
+        "get_place_details": 3,
+        "validate_itinerary": 1
+      },
+      "tool_call_count": 13,
+      "tool_status_counts": {
+        "succeeded": 13
+      },
+      "venue_names": [
+        "Caddebostan Plajı",
+        "Dalyan Parkı",
+        "Beltur Caddebostan Sahil Kafe"
+      ],
+      "source_providers": [
+        "heigit-poi"
+      ],
+      "fact_status_counts": {
+        "opening_hours:unknown": 3,
+        "admission_fee:unknown": 3,
+        "wheelchair_accessible:unknown": 3,
+        "wifi:unknown": 3,
+        "power_outlets:unknown": 3,
+        "laptop_friendly:unknown": 3
+      },
+      "validation_codes": [
+        "category_preference",
+        "hours_unknown"
+      ],
+      "selector_status": "fallback",
+      "selector_fallback_reason": "decision_limit",
+      "decisions": [
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "tool_name": "search_places",
+          "reason": "Kadıköy sahil parkı seçeneklerini keşfederek rotanın ilk ayağını oluşturmaya başlıyorum.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "tool_name": "search_places",
+          "reason": "Kadıköy'deki kafe seçeneklerini belirlemek için arama başlatılıyor.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "tool_name": "search_places",
+          "reason": "Rotayı tamamlamak için eksik olan üçüncü durak (deniz kenarı oturma alanı) için arama yapıyorum.",
+          "done": false
+        }
+      ],
+      "search_observations": [
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy sahil parkları",
+          "candidate_count": 1,
+          "eligible_candidate_count": 1,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy popüler kafeler",
+          "candidate_count": 7,
+          "eligible_candidate_count": 7,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy deniz kenarı oturma alanları",
+          "candidate_count": 0,
+          "eligible_candidate_count": 0,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy bahçe",
+          "candidate_count": 6,
+          "eligible_candidate_count": 6,
+          "status": "succeeded"
+        }
+      ],
+      "budget_rejection_count": 0,
+      "explanation": "3/3 durak ve 120 dakikanın altında tahmini süre; saatler bilinmediği için partial.",
+      "mcp_failure": null,
+      "first_tool_started_at_utc": "2026-12-06T21:43:51.462088Z"
+    },
+    {
+      "test": 4,
+      "test_type": "live_application_and_real_mcp",
+      "request": "Kartal'da beş duraklı bir gezi planla.",
+      "http_status": 200,
+      "elapsed_seconds": 18.06,
+      "api_elapsed_seconds": null,
+      "kind": "plan",
+      "plan_status": "partial",
+      "requested_stops": 5,
+      "actual_stops": 5,
+      "missing_stops": 0,
+      "candidate_count": 0,
+      "estimated_trip_minutes": 218,
+      "estimated_admission_try": null,
+      "run_id": "7cd42fe0-c1f5-4eab-845b-50e8bfe4b9b8",
+      "tool_counts": {
+        "geocode_location": 1,
+        "search_places": 7,
+        "get_place_details": 5,
+        "get_route": 4,
+        "validate_itinerary": 1
+      },
+      "tool_call_count": 18,
+      "tool_status_counts": {
+        "succeeded": 18
+      },
+      "venue_names": [
+        "Kartal Belediyesi Masal Müzesi",
+        "Kamelya Kafe Restorant",
+        "Yakacık Ulu Camii",
+        "Fatih Sultan Mehmet Parkı",
+        "Şehit Ayhan Saklı Parkı"
+      ],
+      "source_providers": [
+        "heigit-poi"
+      ],
+      "fact_status_counts": {
+        "opening_hours:unknown": 5,
+        "admission_fee:unknown": 5,
+        "wheelchair_accessible:unknown": 5,
+        "wifi:unknown": 5,
+        "power_outlets:unknown": 5,
+        "laptop_friendly:unknown": 5
+      },
+      "validation_codes": [
+        "hours_unknown"
+      ],
+      "selector_status": "fallback",
+      "selector_fallback_reason": "decision_limit",
+      "decisions": [
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "tool_name": "search_places",
+          "reason": "Kartal'da müze araması yaparak gezi planının ilk durağını belirlemek istiyorum.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "tool_name": "search_places",
+          "reason": "Kartal gezi planı için tarihî yapıları keşfetmeye başlıyorum.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "tool_name": "search_places",
+          "reason": "Kartal'da 5 duraklı bir gezi planlamak için parkları arayarak seçenekleri artırıyorum.",
+          "done": false
+        }
+      ],
+      "search_observations": [
+        {
+          "tool_name": "search_places",
+          "query": "Kartal müze",
+          "candidate_count": 1,
+          "eligible_candidate_count": 1,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kartal tarihî yapı",
+          "candidate_count": 0,
+          "eligible_candidate_count": 0,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kartal park",
+          "candidate_count": 5,
+          "eligible_candidate_count": 5,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kartal sanat galerisi",
+          "candidate_count": 0,
+          "eligible_candidate_count": 0,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kartal kafe",
+          "candidate_count": 9,
+          "eligible_candidate_count": 9,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kartal bahçe",
+          "candidate_count": 9,
+          "eligible_candidate_count": 9,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kartal cami",
+          "candidate_count": 9,
+          "eligible_candidate_count": 9,
+          "status": "succeeded"
+        }
+      ],
+      "budget_rejection_count": 0,
+      "explanation": "5/5 durak; açık süre kısıtı yok; saatler bilinmediği için partial.",
+      "mcp_failure": null,
+      "first_tool_started_at_utc": "2026-12-06T21:44:09.342573Z"
+    },
+    {
+      "test": 5,
+      "test_type": "live_application_and_real_mcp",
+      "request": "Fatih sur içinde bilgisayarımla çalışabileceğim, priz bulunan kafeler arıyorum.",
+      "http_status": 200,
+      "elapsed_seconds": 2.62,
+      "api_elapsed_seconds": null,
+      "kind": "locations",
+      "plan_status": null,
+      "requested_stops": null,
+      "actual_stops": 0,
+      "missing_stops": 0,
+      "candidate_count": 5,
+      "estimated_trip_minutes": null,
+      "estimated_admission_try": null,
+      "run_id": "5587e893-a515-4812-900b-6f52423b606b",
+      "tool_counts": {
+        "search_places": 1
+      },
+      "tool_call_count": 1,
+      "tool_status_counts": {
+        "succeeded": 1
+      },
+      "venue_names": [],
+      "source_providers": [
+        "heigit-poi"
+      ],
+      "fact_status_counts": {},
+      "validation_codes": [],
+      "selector_status": "not_used",
+      "selector_fallback_reason": null,
+      "decisions": [],
+      "search_observations": [],
+      "budget_rejection_count": 0,
+      "explanation": "Kafe araması reddedilmedi; priz/çalışma özellikleri ve sur içi alt bölge doğrulanmadı.",
+      "mcp_failure": null,
+      "first_tool_started_at_utc": "2026-12-06T21:44:28.044134Z"
+    },
+    {
+      "test": 6,
+      "test_type": "live_application_and_real_mcp",
+      "request": "Ankara'da üç duraklı bir gezi planla.",
+      "http_status": 200,
+      "elapsed_seconds": 1.09,
+      "api_elapsed_seconds": null,
+      "kind": "clarification",
+      "plan_status": null,
+      "requested_stops": null,
+      "actual_stops": 0,
+      "missing_stops": 0,
+      "candidate_count": 0,
+      "estimated_trip_minutes": null,
+      "estimated_admission_try": null,
+      "run_id": null,
+      "tool_counts": {},
+      "tool_call_count": 0,
+      "tool_status_counts": {},
+      "venue_names": [],
+      "source_providers": [],
+      "fact_status_counts": {},
+      "validation_codes": [],
+      "selector_status": null,
+      "selector_fallback_reason": null,
+      "decisions": [],
+      "search_observations": [],
+      "budget_rejection_count": 0,
+      "explanation": "İstanbul dışı istek açıklama ile karşılandı; araç çağrılmadı.",
+      "mcp_failure": null,
+      "first_tool_started_at_utc": null
+    },
+    {
+      "test": 7,
+      "test_type": "live_application_and_real_mcp",
+      "request": "Beşiktaş ilçesinde üç duraklı kültürel bir gezi planla.",
+      "http_status": 200,
+      "elapsed_seconds": 6.63,
+      "api_elapsed_seconds": null,
+      "kind": "plan",
+      "plan_status": "partial",
+      "requested_stops": 3,
+      "actual_stops": 3,
+      "missing_stops": 0,
+      "candidate_count": 0,
+      "estimated_trip_minutes": 135,
+      "estimated_admission_try": null,
+      "run_id": "e6f2477f-4907-4044-9ae7-077e7848e7c4",
+      "tool_counts": {
+        "geocode_location": 1,
+        "search_places": 3,
+        "find_alternatives": 1,
+        "get_place_details": 3,
+        "get_route": 2,
+        "validate_itinerary": 1
+      },
+      "tool_call_count": 11,
+      "tool_status_counts": {
+        "succeeded": 11
+      },
+      "venue_names": [
+        "CMYLMZ Fikir Sanat",
+        "Levent Kültür Merkezi",
+        "Galeri Kambur"
+      ],
+      "source_providers": [
+        "heigit-poi"
+      ],
+      "fact_status_counts": {
+        "opening_hours:unknown": 3,
+        "admission_fee:unknown": 3,
+        "wheelchair_accessible:unknown": 2,
+        "wifi:unknown": 3,
+        "power_outlets:unknown": 3,
+        "laptop_friendly:unknown": 3,
+        "wheelchair_accessible:known": 1
+      },
+      "validation_codes": [
+        "category_preference",
+        "hours_unknown"
+      ],
+      "selector_status": "fallback",
+      "selector_fallback_reason": "decision_limit",
+      "decisions": [
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "tool_name": "search_places",
+          "reason": "Beşiktaş ilçesindeki müzeleri listeleyerek kültürel gezi planının ilk durağını belirlemek için arama yapıyorum.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "tool_name": "search_places",
+          "reason": "Beşiktaş'ta kültürel gezi için tarihî yapıları keşfetmeye devam ediyorum.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "tool_name": "search_places",
+          "reason": "Önceki aramalarda sonuç bulunamadığı için Beşiktaş sanat galerisi aramasını deniyorum.",
+          "done": false
+        }
+      ],
+      "search_observations": [
+        {
+          "tool_name": "search_places",
+          "query": "Beşiktaş müze",
+          "candidate_count": 0,
+          "eligible_candidate_count": 0,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Beşiktaş tarihî yapı",
+          "candidate_count": 0,
+          "eligible_candidate_count": 0,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Beşiktaş sanat galerisi",
+          "candidate_count": 3,
+          "eligible_candidate_count": 3,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "find_alternatives",
+          "query": "Beşiktaş sanat galerisi",
+          "candidate_count": 2,
+          "eligible_candidate_count": 2,
+          "status": "succeeded"
+        }
+      ],
+      "budget_rejection_count": 0,
+      "explanation": "Boş kültürel aramalar sonrası galeri stratejisi seçildi; 3/3 durak, saatler bilinmediği için partial.",
+      "mcp_failure": null,
+      "first_tool_started_at_utc": "2026-12-06T21:40:19.255193Z"
+    },
+    {
+      "test": 8,
+      "test_type": "live_application_and_real_mcp",
+      "request": "Kadıköy'de on dakikalık üç duraklı bir park ve kafe gezisi planla.",
+      "http_status": 200,
+      "elapsed_seconds": 16.19,
+      "api_elapsed_seconds": null,
+      "kind": "plan",
+      "plan_status": "failed",
+      "requested_stops": 3,
+      "actual_stops": 0,
+      "missing_stops": 3,
+      "candidate_count": 0,
+      "estimated_trip_minutes": null,
+      "estimated_admission_try": null,
+      "run_id": "19c17a77-786d-4455-a87f-90734cd5c798",
+      "tool_counts": {
+        "geocode_location": 1,
+        "search_places": 2
+      },
+      "tool_call_count": 3,
+      "tool_status_counts": {
+        "succeeded": 3
+      },
+      "venue_names": [],
+      "source_providers": [],
+      "fact_status_counts": {},
+      "validation_codes": [],
+      "selector_status": "done",
+      "selector_fallback_reason": null,
+      "decisions": [
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "tool_name": "search_places",
+          "reason": "Kadıköy'de park ve kafe seçeneklerini belirlemek için ilk arama sorgusunu başlatıyorum.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "tool_name": "search_places",
+          "reason": "Kullanıcının isteğinde belirtilen kafe kategorisindeki yerleri keşfetmek için arama yapılması gerekiyor.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "tool_name": null,
+          "reason": "Planlanan 10 dakikalık sürede 3 duraklı bir gezinin gerçekleşmesi bütçe kısıtlamaları nedeniyle mümkün görünmüyor, yeterli aday havuzu da bütçe reddi nedeniyle tüketildi.",
+          "done": true
+        }
+      ],
+      "search_observations": [
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy park",
+          "candidate_count": 8,
+          "eligible_candidate_count": 8,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy kafe",
+          "candidate_count": 8,
+          "eligible_candidate_count": 8,
+          "status": "succeeded"
+        }
+      ],
+      "budget_rejection_count": 16,
+      "explanation": "10 dakikalık bütçede adaylar elendi; iki kategori sonrası Gemini done seçti; başarısız hedef başarılı gösterilmedi.",
+      "mcp_failure": null,
+      "first_tool_started_at_utc": "2026-12-06T21:51:54.139539Z"
+    },
+    {
+      "test": 9,
+      "test_type": "real_mcp_schema_error_and_rest_validation",
+      "request": "Geçersiz boş istek ve geçersiz MCP rota koordinatları",
+      "http_status": 422,
+      "elapsed_seconds": 0.55,
+      "api_elapsed_seconds": 0.003,
+      "kind": null,
+      "plan_status": null,
+      "requested_stops": null,
+      "actual_stops": 0,
+      "missing_stops": null,
+      "candidate_count": 0,
+      "estimated_trip_minutes": null,
+      "estimated_admission_try": null,
+      "run_id": null,
+      "tool_counts": {
+        "get_route": 1
+      },
+      "tool_call_count": 1,
+      "tool_status_counts": {
+        "mcp_error": 1
+      },
+      "venue_names": [],
+      "source_providers": [],
+      "fact_status_counts": {},
+      "validation_codes": [],
+      "selector_status": null,
+      "selector_fallback_reason": null,
+      "decisions": [],
+      "search_observations": [],
+      "budget_rejection_count": 0,
+      "explanation": "Boş REST isteği 422; geçersiz rota koordinatları gerçek MCP üzerinden isError=true döndürdü.",
+      "mcp_failure": {
+        "tool_name": "get_route",
+        "isError": true
+      },
+      "first_tool_started_at_utc": null
+    },
+    {
+      "test": 10,
+      "test_type": "live_application_and_real_mcp",
+      "request": "Kartal'da üç duraklı bir park gezisi planla. İlk arama farklı parklar getirirse aynı aramayı tekrarlamak yerine bu adaylardan alternatifleri değerlendir.",
+      "http_status": 200,
+      "elapsed_seconds": 16.38,
+      "api_elapsed_seconds": null,
+      "kind": "plan",
+      "plan_status": "partial",
+      "requested_stops": 3,
+      "actual_stops": 3,
+      "missing_stops": 0,
+      "candidate_count": 0,
+      "estimated_trip_minutes": 117,
+      "estimated_admission_try": null,
+      "run_id": "8ef47d42-b456-46a8-874d-b59320801926",
+      "tool_counts": {
+        "geocode_location": 1,
+        "search_places": 2,
+        "find_alternatives": 1,
+        "get_place_details": 3,
+        "get_route": 2,
+        "validate_itinerary": 1
+      },
+      "tool_call_count": 10,
+      "tool_status_counts": {
+        "succeeded": 10
+      },
+      "venue_names": [
+        "Fatih Sultan Mehmet Parkı",
+        "Şehit Ayhan Saklı Parkı",
+        "Şehit Oktay Karakelle Parkı"
+      ],
+      "source_providers": [
+        "heigit-poi"
+      ],
+      "fact_status_counts": {
+        "opening_hours:unknown": 3,
+        "admission_fee:unknown": 3,
+        "wheelchair_accessible:unknown": 3,
+        "wifi:unknown": 3,
+        "power_outlets:unknown": 3,
+        "laptop_friendly:unknown": 3
+      },
+      "validation_codes": [
+        "hours_unknown"
+      ],
+      "selector_status": "active",
+      "selector_fallback_reason": null,
+      "decisions": [
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "tool_name": "search_places",
+          "reason": "Kartal'da park gezisi planlamak için sahil parklarını arıyorum.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "tool_name": "search_places",
+          "reason": "İlk arama başarısız olduğu için 'Kartal yürüyüş parkurları' sorgusu ile tekrar park verisi aramaya başlıyorum.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "tool_name": "find_alternatives",
+          "reason": "Kartal'da 3 duraklı bir park planı için 'Fatih Sultan Mehmet Parkı' dışında yeni alternatif park adaylarına ihtiyaç duyulmaktadır.",
+          "done": false
+        }
+      ],
+      "search_observations": [
+        {
+          "tool_name": "search_places",
+          "query": "Kartal sahil parkları",
+          "candidate_count": 0,
+          "eligible_candidate_count": 0,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kartal yürüyüş parkurları",
+          "candidate_count": 9,
+          "eligible_candidate_count": 9,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "find_alternatives",
+          "query": "Kartal yürüyüş parkurları",
+          "candidate_count": 8,
+          "eligible_candidate_count": 8,
+          "status": "succeeded"
+        }
+      ],
+      "budget_rejection_count": 0,
+      "explanation": "Boş ilk arama sonrası farklı sorgu 9 aday, alternatif aracı 8 aday döndürdü; üç karar kabul edildi, 3/3 park; saatler bilinmediği için partial.",
+      "mcp_failure": null,
+      "first_tool_started_at_utc": "2026-12-06T21:47:12.365756Z"
+    }
+  ],
+  "security_history_check": {
+    "reachable_blobs_scanned": 134,
+    "known_active_secret_hits": 0,
+    "credential_signature_hits": 0,
+    "scope": "reachable local refs; no inaccessible remote/deleted objects or unknown secret patterns guaranteed"
+  },
+  "security_working_tree_check": {
+    "files_scanned_excluding_pdf_and_ignored_outputs": 70,
+    "known_secret_hits": 0,
+    "credential_signature_hits": 0,
+    "environment_files": {
+      ".env": {
+        "tracked": false,
+        "ignored": true,
+        "permissions": "0600"
+      },
+      "_env": {
+        "tracked": false,
+        "ignored": true,
+        "permissions": "0600"
+      }
+    }
+  },
+  "runtime_check_stage05": {
+    "frontend_http_status": 200,
+    "backend_health_http_status": 200,
+    "swagger_http_status": 200,
+    "saved_dynamic_trace_http_status": 200,
+    "postgres_connection_select_1": 1,
+    "postgres_port": 5433,
+    "migration": "0004",
+    "container": "healthy",
+    "new_live_llm_requests": 0
+  },
+  "controlled_ready_stage05": {
+    "test": "test_complete_plan_with_source_backed_constraints_is_ready",
+    "provider_and_llm": "controlled",
+    "mcp_transport": "real_stdio",
+    "plan_status": "ready",
+    "validation_status": "passed",
+    "validation_findings": [],
+    "stops": 3,
+    "route_legs": 2,
+    "estimated_duration_minutes": 128,
+    "max_total_minutes": 150,
+    "estimated_admission_try": 0,
+    "max_admission_try": 0,
+    "wheelchair_required": true,
+    "observations_asserted_known_with_source_and_timestamp": [
+      "category",
+      "opening_hours",
+      "admission_fee",
+      "wheelchair_accessible",
+      "wifi",
+      "power_outlets",
+      "laptop_friendly"
+    ],
+    "visit_minutes_remain": "estimated",
+    "live_venue_claim": false
+  }
+}

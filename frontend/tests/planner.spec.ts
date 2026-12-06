@@ -52,6 +52,7 @@ const itinerary = {
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.route('**/api/v1/agent-runs/*/trace', route => route.fulfill({ json: { status: 'succeeded', trace: { goal_met: false, plan_status: 'partial', decisions: [] } } }))
   await page.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({
     contentType: 'image/png',
     body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jH1sAAAAASUVORK5CYII=', 'base64'),
@@ -65,7 +66,6 @@ test('masaüstü planı, harita, güvenli araç özeti ve revizyon', async ({ pa
   await page.route('**/api/v1/plans', async (route) => {
     expect(route.request().postDataJSON()).toEqual({
       message: 'İstanbul’da iki saatlik sakin bir yürüyüş planla.',
-      preferences: { target_stop_count: 5 },
     })
     await page.waitForTimeout(200)
     await route.fulfill({ json: itinerary })
@@ -134,7 +134,7 @@ test('mobil tercih alanları, İstanbul saati ve eksik bilgiyle devam', async ({
     const body = route.request().postDataJSON()
     expect(body.preferences.max_admission_try).toBe('300')
     expect(body.preferences.max_total_minutes).toBe(120)
-    expect(body.preferences.target_stop_count).toBe(5)
+    expect(body.preferences.target_stop_count).toBeUndefined()
     expect(body.preferences.earliest_start).toBe('2026-12-06T10:00:00+03:00')
     expect(body.preferences.wheelchair_required).toBe(true)
     expect(body.preferences.transport_profile).toBe('wheelchair')
@@ -228,4 +228,21 @@ test('servis hatası ve genel yanıt', async ({ page }) => {
   await expect(page.getByText('Merhaba! Nasıl yardımcı olabilirim?')).toBeVisible()
   await expect(page.getByRole('alert')).not.toBeVisible()
   await expect(page.getByText('Planlama araçları')).not.toBeVisible()
+})
+
+test('kabul edilen agent kararları ve doğrulanamayan özellikler gösterilir', async ({ page }) => {
+  await page.route('**/api/v1/plans', route => route.fulfill({ json: itinerary }))
+  await page.route('**/api/v1/agent-runs/run-test/tool-calls', route => route.fulfill({ json: { tool_calls: [] } }))
+  await page.route('**/api/v1/agent-runs/run-test/trace', route => route.fulfill({ json: {
+    status: 'succeeded', trace: { goal_met: false, plan_status: 'partial', decisions: [
+      { tool_name: 'search_places', reason: 'İlk kategori arandı.', done: false, status: 'accepted' },
+      { tool_name: 'find_alternatives', reason: 'Önceki sonuç yetersiz; yeni aday ara.', done: false, status: 'accepted' },
+    ] },
+  } }))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Sakin yürüyüş' }).click()
+  await page.getByRole('button', { name: 'Gezi planı oluştur' }).click()
+  await page.getByText('Planlama araçları').click()
+  await expect(page.getByRole('list', { name: 'Agent kararları' })).toContainText('Kabul edildi · find_alternatives')
+  await expect(page.getByText('Priz: Doğrulanmadı', { exact: true })).toHaveCount(2)
 })

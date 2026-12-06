@@ -44,6 +44,10 @@ export interface Route {
 export interface Stop {
   details: {
     place: Candidate
+    wifi?: Observation<boolean>
+    power_outlets?: Observation<boolean>
+    laptop_friendly?: Observation<boolean>
+    wheelchair_accessible?: Observation<boolean>
     category: Observation<string>
     visit_minutes: Observation<number>
     admission_fee: Observation<{ amount: string; currency: string }>
@@ -140,4 +144,9 @@ export function getToolCalls(id: string) {
 
 export function getPlan(id: string) {
   return request<PlanResult>(`/plans/${encodeURIComponent(id)}`)
+}
+
+export interface DecisionTrace { tool_name: string | null; reason: string; done: boolean; status: 'accepted' | 'rejected'; rejection_code?: string | null }
+export function getRunTrace(id: string) {
+  return request<{ status: string; trace: { goal_met: boolean | null; plan_status: string | null; decisions: DecisionTrace[] } }>(`/agent-runs/${encodeURIComponent(id)}/trace`)
 }

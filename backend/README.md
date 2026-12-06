@@ -41,12 +41,12 @@ Depo kökünde çalıştırın.
 
 ```sh
 .venv/bin/python -m pip install -e ./backend
-.venv/bin/python -m app.mcp_client
-.venv/bin/python -m app.mcp_client validate_itinerary '{"stops":[{"place_id":"ornek","arrival":"2026-12-04T10:00:00+03:00","visit_minutes":30}]}'
-.venv/bin/python -m unittest discover -s backend/tests -v
+PYTHONPATH=backend .venv/bin/python -m app.mcp_client
+PYTHONPATH=backend .venv/bin/python -m app.mcp_client validate_itinerary '{"stops":[{"place_id":"ornek","arrival":"2026-12-04T10:00:00+03:00","visit_minutes":30}]}'
+PYTHONPATH=backend .venv/bin/python -m unittest discover -s backend/tests -v
 ```
 
-Arama ve rota araçları için HeiGIT anahtarını yerel `.env` dosyasına veya süreç ortamına `ORS_API_KEY` olarak tanımlayın. Örneğin `.venv/bin/python -m app.mcp_client search_places '{"query":"Kadıköy park","limit":3}'` komutu arama aracını çağırır. Araç keşfi ve `validate_itinerary` anahtarsız çalışır. Testler dış servise bağlanmadan, sabit test yanıtlarıyla gerçek MCP stdio oturumu açar.
+Arama ve rota araçları için HeiGIT anahtarını yerel `.env` dosyasına veya süreç ortamına `ORS_API_KEY` olarak tanımlayın. Örneğin `PYTHONPATH=backend .venv/bin/python -m app.mcp_client search_places '{"query":"Kadıköy park","limit":3}'` komutu arama aracını çağırır. Araç keşfi ve `validate_itinerary` anahtarsız çalışır. Testler dış servise bağlanmadan, sabit test yanıtlarıyla gerçek MCP stdio oturumu açar.
 
 | Araç                  | Örnek girdi                                                                                                          | Yanıt                                                                                                    |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -57,9 +57,9 @@ Arama ve rota araçları için HeiGIT anahtarını yerel `.env` dosyasına veya 
 | `validate_itinerary` | Yukarıdaki 30 dakikalık örnek                                                                                      | `unknown`, `hours_unknown` ve `scheduled_minutes: 30`                                               |
 | `find_alternatives`  | `{"query":"Kadıköy park","excluded_place_id":"<çıkarılan kimlik>"}`                                            | Bu kimlik hariç adaylar ve `requires_validation`                                                       |
 
-- Pelias araması İstanbul çevresindeki yaklaşık bir dikdörtgenle sınırlıdır. `near` yakın sonuçları öne çıkarır. Arama metniyle eşleşme bulunmuyorsa aday listesi boş olabilir.
+- Pelias aramasındaki yaklaşık dikdörtgene ek olarak İstanbul il bağlamı kontrol edilir. Kategori keşfi Overpass idari alanıyla, yedekte mevcut HeiGIT POI servisi ve ilçe reverse doğrulamasıyla yapılır; yalnızca koordinat kutusuna güvenilmez. `near` yakın sonuçları öne çıkarır. Arama metniyle eşleşme bulunmuyorsa aday listesi boş olabilir.
 - Pelias sonuçlarında OpenStreetMap nesne kimliği varsa MCP arama/alternatif/ayrıntı akışı, kimlikleri tek Overpass isteğinde sorgulayarak turistik kategori ile desteklenen `opening_hours`, `fee` ve `charge` etiketlerini zenginleştirebilir. Varsayılan uç `https://overpass-api.de/api/interpreter`; farklı bir uyumlu uç için `OSM_OVERPASS_URL` ayarlanabilir. Overpass kullanılamadığında yalnızca bulunan OSM kimlikleri, Nominatim lookup uç noktasıyla yedek olarak sorgulanır (`OSM_NOMINATIM_URL` ile değiştirilebilir); arama uç noktası kullanılmaz. Lookup sonuçları kullanıcı cache dizinindeki SQLite önbelleğinde yedi gün saklanır ve istekler sistemler arası kilitle en az 1,1 saniye aralıkla yürütülür. Cache veya her iki sağlayıcı da kullanılamıyorsa doğrulanmamış alanlar bilinmiyor kalır. OSM etiketleri güncel veya kapsamlı olmayı garanti etmez, özellikle ücret ve saatler kullanıcıya gösterilmeden önce kontrol edilmelidir. Verinin atıf/lisans şartları için [OSM telif ve lisans bilgilerine](https://www.openstreetmap.org/copyright) bakın.
-- Mekân kataloğunda `places.source=heigit-pelias` ve `external_id` eşleşmesi aranır. `opening_hours` haftalık `weekday` (Pazartesi 0), `opens`, `closes` kayıtlarıdır. `admission_fee` ise `amount` ve `currency` alanlarını taşır. Her iki alan kendi kaynağı ve doğrulama zamanı varsa kullanılır. Park için 30 ve müze için 60 dakika ürün varsayımı olarak `estimated` döner. Diğer kategorilerde süre bilinmiyor kalır.
+- Mekân kataloğunda adayın `source.provider` değeri ve `external_id` eşleşmesi aranır. `opening_hours` haftalık `weekday` (Pazartesi 0), `opens`, `closes` kayıtlarıdır. `admission_fee` ise `amount` ve `currency` alanlarını taşır. Her iki alan kendi kaynağı ve doğrulama zamanı varsa kullanılır. Park için 30 ve müze için 60 dakika ürün varsayımı olarak `estimated` döner. Diğer kategorilerde süre bilinmiyor kalır.
 - Doğrulama İstanbul yerel saatine göre haftalık çalışma saatlerini ve gece yarısını aşan aralıkları destekler. Kullanıcı tercihlerine göre en erken başlangıç, en geç bitiş, toplam süre, TRY giriş bütçesi, kategori, erişilebilirlik ve ulaşım profilini denetler. Eksik kanıt `unknown` döner. İlk durağa ulaşım süresi verilirse plan başlangıcına ve toplam süreye dâhil edilir. Tatil istisnaları ve giriş dışı masraflar bu sözleşmenin dışındadır.
 - HeiGIT çağrıları en fazla iki deneme yapar. Zaman aşımı, bağlantı sorunu ve geçici 5xx yanıtları ikinci denemeye uygun olabilir. Kota ve kimlik doğrulama hataları hemen kullanıcıya dönülür. Anahtar, sağlayıcı yanıt gövdesi ve arama URL’si normal çalışma loglarına yazılmaz.
 
@@ -67,7 +67,7 @@ Arama ve rota araçları için HeiGIT anahtarını yerel `.env` dosyasına veya 
 
 Yerel `.env` dosyasına JSON mode destekleyen OpenAI uyumlu bir model sağlayıcısının `LLM_API_KEY` değerini ekleyin. `LLM_BASE_URL` ve `LLM_MODEL` ile sağlayıcı ve model seçilebilir. Canlı mekân ve rota sorgularında ayrıca `ORS_API_KEY` kullanılır. [Chat Completions API](https://developers.openai.com/api/reference/resources/chat)
 
-Depo kökünde `bash dev.sh` çalıştırın. Komut PostgreSQL’i açar ve `0002` migration’ı dâhil yeni migration’ları uygular. Ardından [yerel OpenAPI arayüzü](http://127.0.0.1:8000/docs) üzerinden uçları deneyin. Bir selam isteği yapılandırılmış bir model veya harici servis gerektirmez.
+Depo kökünde `bash dev.sh` çalıştırın. Komut PostgreSQL’i açar ve `0004_agent_run_trace` dâhil migration zincirinin head sürümünü uygular. Ardından [yerel OpenAPI arayüzü](http://127.0.0.1:8000/docs) üzerinden uçları deneyin. Bir selam isteği yapılandırılmış bir model veya harici servis gerektirmez.
 
 ```sh
 curl --fail http://127.0.0.1:8000/api/v1/health
@@ -81,3 +81,19 @@ Model, isteğin türünü ve tercihlerini çıkarır. Agent, MCP keşfi sonrası
 `ruff check backend` kullanmak için sanal ortama `python -m pip install ruff` ile Ruff’u kurun.
 
 `python -m unittest discover -s backend/tests -v` komutu dış ağ gerektirmeyen testleri çalıştırır. Kayıt ve revizyon entegrasyon testi için ayrı bir PostgreSQL test veritabanına migration’ları uygulayıp komutu `NLP_TEST_POSTGRES=1` ile çalıştırın.
+
+## Nihai teknik doğrulama
+
+[Kalıcı kabul matrisi ve test kanıtları](../docs/technical-delivery-audit.md) canlı sağlayıcı sonuçlarını kontrollü testlerden ayırır. Tam kaynaklı ready regresyonu gerçek MCP stdio ile, kontrollü HTTP/LLM verisiyle çalışır. Canlı saat/ücret verileri değiştirilmez.
+
+İzole test DB'sini ayrı bir adla önceden oluşturun (ör. `mikro_gezi_test`); mevcut geliştirme verisini veya volume'ları silmeyin. Depo kökünden, yalnızca bu test DB'sini hedefleyen süreç değişkeniyle:
+
+```sh
+# Yalnızca ilk oluşturma; test DB'si zaten varsa createdb adımını atlayın.
+docker compose exec -T db sh -c 'createdb -U "$POSTGRES_USER" mikro_gezi_test'
+POSTGRES_DB=mikro_gezi_test PYTHONPATH=backend .venv/bin/python -m alembic -c backend/alembic.ini upgrade head
+POSTGRES_DB=mikro_gezi_test PYTHONPATH=backend .venv/bin/python -m alembic -c backend/alembic.ini check
+POSTGRES_DB=mikro_gezi_test NLP_TEST_POSTGRES=1 PYTHONPATH=backend .venv/bin/python -m unittest discover -s backend/tests -p test_planner_api.py -k test_saved_plan_and_immutable_revision_with_safe_tool_calls -v
+```
+
+Bu test gerçek PostgreSQL'e kayıt yapar; LLM/sağlayıcı yanıtları kontrollüdür. Aşama 04 kanıtındaki test DB adı `mikro_gezi_stage04_test` idi. Test koşusundaki `POSTGRES_DB` değişkenini geliştirme sunucusunun terminalinde kalıcı export etmeyin.

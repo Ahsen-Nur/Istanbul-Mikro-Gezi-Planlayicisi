@@ -89,6 +89,8 @@ class PlanRepository:
         self, request_text: str, result: PlanResult, state: PlanningState,
         started_at: datetime, parent_id: UUID | None = None,
     ) -> PlanResult:
+        state.trace.plan_status = result.status
+        state.trace.goal_met = result.status == "ready" if result.kind == "plan" else None
         with Session(self.engine) as session, session.begin():
             row = Plan(
                 request_text=request_text, parent_plan_id=parent_id,

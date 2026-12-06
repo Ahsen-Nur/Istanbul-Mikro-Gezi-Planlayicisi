@@ -102,6 +102,12 @@ def place_details(
     elif osm_metadata_status == "available":
         details.admission_fee.note = "OpenStreetMap kaydında doğrulanabilir giriş ücreti bulunmuyor."
 
+    if osm_source and osm_tags:
+        for attribute, tag in [("wifi", "internet_access"), ("power_outlets", "socket"), ("laptop_friendly", "laptop_friendly"), ("wheelchair_accessible", "wheelchair")]:
+            raw = osm_tags.get(tag)
+            value = True if raw in {"yes", "wlan"} else False if raw == "no" else None
+            if value is not None:
+                setattr(details, attribute, Observation[bool](status="known", value=value, source=osm_source, verified_at=retrieved_at, note="OSM kaynağı bildirimi; yerinde doğrulama değildir."))
     if engine is not None:
         with Session(engine) as session:
             record = session.scalar(select(Place).where(

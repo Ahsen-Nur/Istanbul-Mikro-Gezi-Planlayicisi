@@ -38,7 +38,7 @@ VISIT_TAG_VALUES = {
     ("tourism", "aquarium"), ("tourism", "theme_park"),
     ("leisure", "park"), ("leisure", "garden"), ("leisure", "nature_reserve"),
     ("amenity", "arts_centre"), ("amenity", "theatre"), ("amenity", "place_of_worship"),
-    ("amenity", "library"),
+    ("amenity", "library"), ("amenity", "cafe"),
     ("natural", "beach"), ("natural", "cave_entrance"), ("natural", "peak"),
     ("natural", "waterfall"),
 }
@@ -46,11 +46,16 @@ VISIT_CATEGORY_TOKENS = {
     "attraction", "museum", "gallery", "viewpoint", "artwork", "zoo", "aquarium",
     "themepark", "park", "garden", "naturereserve", "artscen", "theatre",
     "placeofworship", "library", "beach", "caveentrance", "peak", "waterfall",
-    "historic", "monument", "memorial", "archaeologicalsite", "castle", "ruins",
+    "cafe", "coast", "historic", "monument", "memorial", "archaeologicalsite", "castle", "ruins",
     "fort", "monastery", "church", "mosque", "synagogue", "temple",
 }
 CATEGORY_KEYS = ("tourism", "historic", "leisure", "amenity", "natural", "building", "highway")
 CATEGORY_SYNONYMS = {
+    "coast": {"beach", "promenade"},
+    "worship": {"placeofworship", "mosque", "church", "temple"},
+    "kafe": {"cafe"}, "kafeler": {"cafe"}, "kahve": {"cafe"},
+    "sahil": {"coast", "beach", "promenade"},
+    "kultur": {"museum", "historic", "gallery", "monument"},
     "muze": {"museum"},
     "muzeler": {"museum"},
     "tarihi": {"historic", "monument", "memorial"},
@@ -236,10 +241,18 @@ def categories_from_tags(tags: dict[str, str]) -> list[str]:
         if key == "historic":
             categories.append("historic")
             categories.append(value)
+    if tags.get("access") in {"private", "no"}:
+        categories.append("access=" + tags["access"])
     return list(dict.fromkeys(categories))
 
 
 def is_visit_worthy(candidate: PlaceCandidate) -> bool:
+    from .geography import normalize
+    name = normalize(candidate.name)
+    if any(word in name for word in ('dugunsalonu', 'benzin', 'akaryakit', 'otobusduragi', 'kaymakamlig')):
+        return False
+    if any(c in candidate.categories for c in ('amenity=fuel', 'highway=bus_stop', 'amenity=university', 'access=private', 'access=no')):
+        return False
     for category in candidate.categories:
         normalized = re.sub(r"[\W_]+", "", category.casefold())
         if normalized in VISIT_CATEGORY_TOKENS:
@@ -374,7 +387,9 @@ class OpenStreetMap:
         url: str = OVERPASS_URL,
         nominatim_url: str = NOMINATIM_LOOKUP_URL,
         nominatim_cache_path: Path | None = None,
+        persistent_poi_cache: bool = False,
     ) -> None:
+        self.persistent_poi_cache = persistent_poi_cache
         self.client = client
         self.url = url
         self.nominatim_url = nominatim_url

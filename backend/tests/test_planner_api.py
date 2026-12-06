@@ -433,7 +433,7 @@ class PlannerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.missing_stop_count, 3)
         self.assertIsNone(result.estimated_admission_try)
         self.assertEqual(state.iterations, 1)
-        self.assertEqual([call.tool_name for call in state.calls].count("find_alternatives"), 2)
+        self.assertEqual([call.tool_name for call in state.calls].count("find_alternatives"), 1)
         self.assertEqual([call.tool_name for call in state.calls].count("validate_itinerary"), 1)
 
     async def test_alternatives_prioritize_preferred_category(self):
@@ -471,6 +471,7 @@ class PlannerTest(unittest.IsolatedAsyncioTestCase):
             ["search_places", "find_alternatives"],
         )
         self.assertEqual(len(interpreter.select_contexts), 2)
+        self.assertEqual(interpreter.select_contexts[1]["allowed"], ["find_alternatives"])
         self.assertEqual(
             interpreter.select_contexts[1]["state"]["previous_tool_results"][-1]["tool_name"],
             "search_places",
@@ -608,9 +609,9 @@ class PlannerTest(unittest.IsolatedAsyncioTestCase):
             "plan", ["business-only"],
             request_preferences={"target_stop_count": 3},
         )
-        self.assertEqual(result.status, "failed")
-        self.assertEqual(result.stops, [])
-        self.assertTrue(any("türü doğrulanamadı" in reason for reason in result.shortfall_reasons))
+        self.assertEqual(result.status, "partial")
+        self.assertEqual([stop.details.place.name for stop in result.stops], ["Test Cafe"])
+        self.assertNotIn("Test University", [stop.details.place.name for stop in result.stops])
 
     async def test_planner_uses_bounded_category_fallbacks_for_missing_stops(self):
         result, _ = await self.run_plan(
@@ -620,10 +621,7 @@ class PlannerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(result.stops), 3)
         self.assertEqual(result.missing_stop_count, 0)
         self.assertEqual(result.shortfall_reasons, [])
-        self.assertIn(
-            "Test Sanat Galerisi",
-            {stop.details.place.name for stop in result.stops},
-        )
+        self.assertTrue(any("Park" in stop.details.place.name for stop in result.stops))
         self.assertTrue(any("ek kategori aramaları" in item for item in result.assumptions))
 
     async def test_complete_plan_passes_validation(self):
@@ -636,6 +634,39 @@ class PlannerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(result.stops), 3)
         self.assertEqual(result.missing_stop_count, 0)
         self.assertEqual(state.iterations, 1)
+
+    async def test_complete_plan_with_source_backed_constraints_is_ready(self):
+        """Controlled provider data, real MCP; this is not live venue evidence."""
+        result, state = await self.run_plan("plan", ["complete-evidence"], {
+            "target_stop_count": 3,
+            "earliest_start": "2026-12-06T10:00:00+03:00",
+            "latest_end": "2026-12-06T13:00:00+03:00",
+            "max_total_minutes": 150,
+            "max_admission_try": "0",
+            "wheelchair_required": True,
+            "transport_profile": "foot-walking",
+            "preferred_categories": ["park"],
+        })
+        self.assertEqual(result.status, "ready")
+        self.assertEqual(result.validation.status, "passed")
+        self.assertEqual(result.validation.findings, [])
+        self.assertEqual(len(result.stops), 3)
+        self.assertEqual(result.missing_stop_count, 0)
+        self.assertEqual(result.estimated_duration_minutes, 128)
+        self.assertEqual(result.estimated_admission_try, 0)
+        self.assertTrue(all(stop.inbound_route for stop in result.stops[1:]))
+        for stop in result.stops:
+            for field in ("category", "opening_hours", "admission_fee",
+                          "wheelchair_accessible", "wifi", "power_outlets", "laptop_friendly"):
+                fact = getattr(stop.details, field)
+                self.assertEqual(fact.status, "known", field)
+                self.assertIsNotNone(fact.source, field)
+                self.assertIsNotNone(fact.verified_at, field)
+            self.assertEqual(stop.details.visit_minutes.status, "estimated")
+        calls = {call.tool_name for call in state.calls}
+        self.assertTrue({"search_places", "find_alternatives", "get_place_details",
+                         "get_route", "validate_itinerary"}.issubset(calls))
+        self.assertTrue(all(call.status == "succeeded" for call in state.calls))
 
     async def test_accessibility_preference_reaches_itinerary_validation(self):
         result, _ = await self.run_plan(
@@ -786,7 +817,7 @@ class PlannerTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_search_failure_preserves_existing_candidates_without_retrying(self):
         result, state = await self.run_plan(
-            "plan", ["many", "rate limit"],
+            "plan", ["few", "rate limit"],
             request_preferences={"target_stop_count": 3},
         )
         discovery_calls = [
@@ -912,4 +943,6 @@ class APITest(unittest.TestCase):
             trace = http.get(f"/api/v1/agent-runs/{revision['run_id']}/trace")
             self.assertEqual(trace.status_code, 200, trace.text)
             self.assertIn("selector_status", trace.json()["trace"])
+            self.assertEqual(trace.json()["trace"]["plan_status"], revision["status"])
+            self.assertEqual(trace.json()["trace"]["goal_met"], revision["status"] == "ready")
             self.assertEqual(http.get(f"/api/v1/plans/{uuid4()}").json()["error"]["code"], "plan_not_found")

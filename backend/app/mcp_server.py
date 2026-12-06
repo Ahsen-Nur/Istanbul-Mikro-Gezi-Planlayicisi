@@ -32,6 +32,9 @@ from app.travel.contracts import (
 from app.travel.heigit import BASE_URL, HeiGIT, ProviderError
 from app.travel.osm import NOMINATIM_LOOKUP_URL, OVERPASS_URL, OpenStreetMap, enriched_candidate
 from app.travel.validation import validate
+from app.travel.discovery import discover, categories_for
+from app.travel.geography import in_istanbul, same_region
+from app.travel.osm import matches_category_preference, is_visit_worthy
 
 
 class MCPSettings(BaseSettings):
@@ -80,7 +83,7 @@ def create_server(
             trust_env=False,
         ) as client:
             yield ProviderContext(
-                HeiGIT(client, api_key), OpenStreetMap(client, overpass_url, nominatim_url),
+                HeiGIT(client, api_key), OpenStreetMap(client, overpass_url, nominatim_url, persistent_poi_cache=transport is None),
             )
 
     server = FastMCP("Istanbul Mikro Gezi Planlayicisi", lifespan=lifespan, log_level="WARNING")
@@ -88,16 +91,33 @@ def create_server(
     @server.tool()
     async def search_places(
         query: Query, ctx: Context, limit: Limit = 5, near: Coordinate | None = None,
+        search_area: Query | None = None,
     ) -> PlaceMatches:
         """İstanbul çevresinde ad veya arama terimiyle mekân adayları bulur. near, yakın sonuçlara öncelik verir."""
         providers: ProviderContext = ctx.request_context.lifespan_context
-        candidates = await provider_call(
-            providers.heigit.search(query, limit=limit, venues_only=True, near=near)
-        )
-        tags, metadata_status = await providers.osm.tags_for(candidates)
-        enriched = [enriched_candidate(item, tags.get(item.place_id)) for item in candidates]
+        discovered = await discover(providers.osm, query, search_area, near, providers.heigit)
+        if discovered is not None:
+            candidates, metadata_status = discovered
+            enriched = candidates[:limit]
+            if metadata_status == "unavailable":
+                fallback = await provider_call(providers.heigit.search(query, limit=10, venues_only=True, near=near))
+                tags, _ = await providers.osm.tags_for(fallback)
+                enriched = [enriched_candidate(item, tags.get(item.place_id)) for item in fallback]
+                enriched = [item for item in enriched if (not search_area or same_region(item, search_area)) and is_visit_worthy(item) and matches_category_preference(categories_for(query), item.categories)][:limit]
+        else:
+            candidates = await provider_call(providers.heigit.search(query, limit=limit, venues_only=True, near=near))
+            tags, metadata_status = await providers.osm.tags_for(candidates)
+            enriched = [enriched_candidate(item, tags.get(item.place_id)) for item in candidates]
+            if search_area:
+                enriched = [item for item in enriched if same_region(item, search_area)]
         remember_candidates(enriched)
-        return PlaceMatches(candidates=enriched, osm_metadata_status=metadata_status)
+        notices = ["Priz, Wi-Fi ve bilgisayarla çalışma imkânı doğrulanmadı; saat, ücret ve erişilebilirlik ayrıntıları ayrıca kontrol edilmelidir."]
+        if metadata_status == "unavailable":
+            notices.append("Bölge/kategori keşif servisine ulaşılamadı; yalnızca bölgesi ve türü doğrulanabilen yedek arama sonuçları gösteriliyor.")
+        source = 'heigit-poi' if enriched and enriched[0].source.provider == 'heigit-poi' else 'overpass' if discovered is not None and metadata_status == 'available' else 'pelias'
+        if source == 'heigit-poi':
+            notices.append("Overpass kullanılamadığı için aynı HeiGIT sağlayıcısının POI yedeği ve ilçe doğrulaması kullanıldı.")
+        return PlaceMatches(candidates=enriched, osm_metadata_status=metadata_status, notices=notices, discovery_source=source)
 
     @server.tool()
     async def geocode_location(query: Query, ctx: Context, limit: Limit = 3) -> PlaceMatches:
@@ -167,19 +187,29 @@ def create_server(
     async def find_alternatives(
         query: Query, excluded_place_id: PlaceId, ctx: Context,
         limit: Annotated[int, Field(ge=1, le=9)] = 3, near: Coordinate | None = None,
+        search_area: Query | None = None,
+        excluded_place_ids: Annotated[list[PlaceId], Field(max_length=50)] = [],
     ) -> AlternativeMatches:
         """Uygun olmayan durağı hariç tutup alternatif adaylar arar. Adayların koşulları ayrıca doğrulanmalıdır."""
         providers: ProviderContext = ctx.request_context.lifespan_context
-        candidates = await provider_call(
-            providers.heigit.search(query, limit=limit + 1, venues_only=True, near=near)
-        )
-        tags, metadata_status = await providers.osm.tags_for(candidates)
-        enriched = [enriched_candidate(item, tags.get(item.place_id)) for item in candidates]
+        discovered = await discover(providers.osm, query, search_area, near, providers.heigit)
+        if discovered is not None:
+            enriched, metadata_status = discovered
+            if metadata_status == "unavailable":
+                fallback = await provider_call(providers.heigit.search(query, limit=10, venues_only=True, near=near))
+                tags, _ = await providers.osm.tags_for(fallback)
+                enriched = [enriched_candidate(item, tags.get(item.place_id)) for item in fallback]
+                enriched = [item for item in enriched if (not search_area or same_region(item, search_area)) and is_visit_worthy(item) and matches_category_preference(categories_for(query), item.categories)]
+        else:
+            candidates = await provider_call(providers.heigit.search(query, limit=limit + 1, venues_only=True, near=near))
+            tags, metadata_status = await providers.osm.tags_for(candidates)
+            enriched = [enriched_candidate(item, tags.get(item.place_id)) for item in candidates]
+            if search_area:
+                enriched = [item for item in enriched if same_region(item, search_area)]
+        excluded = {excluded_place_id, *excluded_place_ids}
+        enriched = [place for place in enriched if place.place_id not in excluded][:limit]
         remember_candidates(enriched)
-        return AlternativeMatches(
-            candidates=[place for place in enriched if place.place_id != excluded_place_id][:limit],
-            osm_metadata_status=metadata_status,
-        )
+        return AlternativeMatches(candidates=enriched, osm_metadata_status=metadata_status, discovery_source='heigit-poi' if enriched and enriched[0].source.provider == 'heigit-poi' else 'overpass' if discovered is not None and metadata_status == 'available' else 'pelias')
 
     return server
 

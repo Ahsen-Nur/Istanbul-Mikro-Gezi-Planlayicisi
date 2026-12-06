@@ -1,10 +1,10 @@
 # Mimari
 
-## AraÃ§ seÃ§imi ve veri gÃ¼veni
+## Araç seçimi ve veri güveni
 
-Model native MCP function calling yapmaz. `Planner`, resmÃ® Python MCP istemcisiyle oturumu baÅŸlatÄ±r, `tools/list` ile mevcut altÄ± aracÄ± keÅŸfeder ve gerekli `tools/call` Ã§aÄŸrÄ±larÄ±nÄ± kendisi seÃ§er. Her yanÄ±t Pydantic sÃ¶zleÅŸmesiyle doÄŸrulanÄ±r; hata durumlarÄ± agent dÃ¶ngÃ¼sÃ¼ne gÃ¼venli, kÄ±sa mesaj olarak aktarÄ±lÄ±r.
+Gemini niyeti çıkarır ve keşif aşamasında izinli MCP araçlarını ara sonuçlara göre seçer. Planner, resmî Python MCP istemcisiyle `initialize`, `tools/list` ve `tools/call` işlemlerini yürütür; modelin kararlarını doğrular. Modelin native MCP function calling kullanması gerekmez. Ayrıntılı karar sözleşmesi ve servis yedekleme davranışı [entegrasyon notlarında](integration-validation.md) açıklanır.
 
-Katalogdaki saat, Ã¼cret ve eriÅŸilebilirlik gÃ¶zlemleri ancak ayrÄ± kaynak ve doÄŸrulama zamanÄ± varsa `known` olur. ZamanÄ± geÃ§miÅŸ kayÄ±tlar `stale`, eksik kayÄ±tlar `unknown`, kategoriye dayalÄ± ziyaret sÃ¼resi ise `estimated` olarak taÅŸÄ±nÄ±r. Bu nedenle eksik kanÄ±t planÄ±n `partial` olmasÄ±na neden olabilir; sistem veri uydurmaz.
+Saat, ücret ve erişilebilirlik gözlemleri ancak kaynak ve doğrulama zamanı varsa `known` olur. Eski kayıtlar `stale`, eksik kayıtlar `unknown`, kategoriye dayalı ziyaret süresi `estimated` olarak taşınır. Eksik kanıt planın `partial` kalmasına neden olabilir.
 
 ```mermaid
 flowchart LR

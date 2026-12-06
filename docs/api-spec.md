@@ -48,3 +48,9 @@ Bir plan, durakların saatlerini, kaynaklı mekân ayrıntılarını, varsa ORS 
 - `503` model, doğrudan arama aracı veya kayıt servisi çalıştırılamadı.
 
 Geliştirme API’si yerelde çalışır. Kaydedilmiş sonuçlar UUID ile açılır ve kullanıcı hesabı ayrımı yoktur.
+
+## Agent sonucu ve karar izi
+
+`AgentRun.status=succeeded`, çalışmanın kullanılabilir bir sonuç ürettiğini belirtir; `partial` planlar da bu durumda olabilir. `trace.plan_status` planın `ready`, `partial` veya `failed` durumunu taşır. `trace.goal_met` yalnızca `ready` planlarda `true`, diğer planlarda `false`, mekân listelemede `null` olur. Eski izlerde yeni alanlar bulunmayabilir.
+
+`trace.decisions[].status` kabul ve reddi `accepted` / `rejected` olarak ayırır; `reason` kısa gerekçedir. `rejection_code` ve `validation_errors` güvenli tanılardır. İzinli sorgular `q0` / `a0` kimlikleriyle seçilir; ilçe ve hariç tutulan durakları Planner güvenilir state'den tamamlar. Karar izleri ve araç sonuç özetleri mevcut arayüzde Planlama araçları bölümünde görünür.

@@ -80,7 +80,8 @@ class AgentToolDecision(BaseModel):
 class AgentSearchArguments(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    query: Query
+    query: Query | None = None
+    query_id: Annotated[str | None, StringConstraints(pattern=r"^[qa][0-9]{1,2}$")] = None
     limit: Limit = 10
     near: Coordinate | None = None
 
@@ -88,8 +89,9 @@ class AgentSearchArguments(BaseModel):
 class AgentAlternativeArguments(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    query: Query
-    excluded_place_id: PlaceId
+    query: Query | None = None
+    query_id: Annotated[str | None, StringConstraints(pattern=r"^[qa][0-9]{1,2}$")] = None
+    excluded_place_id: PlaceId | None = None
     limit: Annotated[int, Field(ge=1, le=9)] = 9
     near: Coordinate | None = None
 
@@ -141,6 +143,9 @@ class ToolCallsResponse(BaseModel):
 
 
 class AgentDecisionTrace(BaseModel):
+    status: Literal["accepted", "rejected"] = "accepted"
+    rejection_code: str | None = None
+    validation_errors: list[str] = Field(default_factory=list)
     tool_name: str | None = None
     reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=240)]
     done: bool
@@ -169,6 +174,8 @@ class BudgetRejectionTrace(BaseModel):
 
 
 class AgentRunTrace(BaseModel):
+    plan_status: Literal["ready", "partial", "failed"] | None = None
+    goal_met: bool | None = None
     selector_status: Literal["not_used", "active", "fallback", "done"] = "not_used"
     selector_fallback_reason: Annotated[
         str | None, StringConstraints(pattern=r"^[a-z0-9_]{1,64}$")

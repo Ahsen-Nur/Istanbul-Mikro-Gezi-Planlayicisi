@@ -30,7 +30,7 @@ from .planning_contracts import (
     TripPreferences,
 )
 from .planning_llm import Interpreter, LLMError
-from .travel.catalog import estimated_visit_minutes, place_details
+from .travel.catalog import estimated_visit_minutes
 from .travel.contracts import (
     AlternativeMatches,
     CheckStatus,
@@ -38,12 +38,15 @@ from .travel.contracts import (
     ItineraryCheck,
     ItineraryStop,
     PlaceCandidate,
+    Observation,
     PlaceDetails,
     PlaceMatches,
     Profile,
     Route,
 )
 from .travel.validation import ISTANBUL
+from .travel.geography import normalize, in_istanbul, same_region, district_in, districts_in
+from .travel.discovery import categories_for
 from .travel.osm import is_visit_worthy, matches_category_preference
 
 MAX_ATTEMPTS = 3
@@ -106,7 +109,7 @@ def _tool_result_summary(name: str, result: BaseModel) -> str:
         prefix = "Alternatifler" if isinstance(result, AlternativeMatches) else "Adaylar"
         return (
             f"{prefix}: count={len(result.candidates)}, "
-            f"osm_metadata={result.osm_metadata_status}."
+            f"osm_metadata={result.osm_metadata_status}, discovery={result.discovery_source}."
         )
     if isinstance(result, PlaceDetails):
         statuses = (
@@ -213,7 +216,7 @@ class Tools:
                 getattr(result, "osm_metadata_status", None) == "unavailable"
                 and name in {"search_places", "find_alternatives"}
             ):
-                summary = "Adaylar bulundu; OpenStreetMap ayrıntıları alınamadı."
+                summary = f"Keşif servisi kısıtlı; yedek aday sayısı={len(result.candidates)}."
             return result
         except ToolUnavailable:
             raise
@@ -270,8 +273,7 @@ def _preferences(intent: Intent, request: PlanRequest, previous: PlanResult | No
 
 
 def _normalized_name(value: str) -> str:
-    decomposed = unicodedata.normalize("NFKD", value.casefold())
-    return re.sub(r"[\W_]+", "", "".join(char for char in decomposed if not unicodedata.combining(char)))
+    return normalize(value)
 
 
 def _distance_m(first: Coordinate, second: Coordinate) -> float:
@@ -298,11 +300,11 @@ def _matches_search_area(
     candidate: PlaceCandidate, search_area: str, center: Coordinate,
 ) -> bool:
     radius = _search_area_radius(search_area)
-    return _distance_m(candidate.coordinate, center) <= radius
+    return same_region(candidate, search_area) and _distance_m(candidate.coordinate, center) <= radius
 
 
 def _same_place(first: PlaceCandidate, second: PlaceCandidate) -> bool:
-    return first.place_id == second.place_id or (
+    return first.place_id == second.place_id or _distance_m(first.coordinate, second.coordinate) < 8 or (
         _normalized_name(first.name) == _normalized_name(second.name)
         and _distance_m(first.coordinate, second.coordinate) <= 25
     )
@@ -517,13 +519,20 @@ class Planner:
         except ValidationError:
             return PlanResult(kind="clarification", message="Gezi için başlangıç ve bitiş saatini netleştirir misin?"), state
 
+        for field in ('search_area', 'start_location', 'end_location'):
+            if len(districts_in(getattr(preferences, field) or '')) > 1:
+                return PlanResult(kind="clarification", clarification_field=field, message="Birden fazla ilçe belirtildi. Bu konum için hangi ilçeyi kullanmalıyım?"), state
+
         try:
             async with asyncio.timeout(90), planning_tools(state) as tools:
                 if previous is None and intent.action in {"search", "geocode"}:
                     name = "search_places" if intent.action == "search" else "geocode_location"
-                    found = await tools.call(name, {"query": (intent.queries or [request.message[:200]])[0]}, PlaceMatches)
+                    payload = {"query": (intent.queries or [request.message[:200]])[0]}
+                    if name == "search_places" and preferences.search_area:
+                        payload["search_area"] = preferences.search_area
+                    found = await tools.call(name, payload, PlaceMatches)
                     message = "Konum adayları bulundu." if found.candidates else "Eşleşen konum bulunamadı."
-                    return PlanResult(kind="locations", message=message, candidates=found.candidates), state
+                    return PlanResult(kind="locations", message=message, candidates=found.candidates, assumptions=found.notices), state
                 return await self._plan(tools, preferences, intent.queries, request, intent), state
         except (ToolUnavailable, TimeoutError) as error:
             message = str(error) if isinstance(error, ToolUnavailable) else "Planlama zaman sınırına ulaştı."
@@ -567,7 +576,7 @@ class Planner:
                 if term in _normalized_name(candidate.name)
                 or term in _normalized_name(candidate.address_label or "")
             ]
-            choices = exact or results.candidates
+            choices = [c for c in (exact or results.candidates) if in_istanbul(c)]
             if len(choices) != 1:
                 return PlanResult(
                     kind="clarification", clarification_field="start_location",
@@ -587,7 +596,7 @@ class Planner:
                 if term in _normalized_name(candidate.name)
                 or term in _normalized_name(candidate.address_label or "")
             ]
-            choices = exact or results.candidates
+            choices = [c for c in (exact or results.candidates) if in_istanbul(c)]
             if len(choices) != 1:
                 return PlanResult(
                     kind="clarification", clarification_field="end_location",
@@ -599,10 +608,11 @@ class Planner:
 
         search_area_center = None
         if preferences.search_area:
+            area_lookup = district_in(preferences.search_area) or preferences.search_area
             results = await tools.call(
-                "geocode_location", {"query": preferences.search_area, "limit": 5}, PlaceMatches,
+                "geocode_location", {"query": area_lookup, "limit": 5}, PlaceMatches,
             )
-            area_term = _normalized_name(preferences.search_area)
+            area_term = _normalized_name(area_lookup)
             exact_names = [
                 candidate for candidate in results.candidates
                 if _normalized_name(candidate.name) == area_term
@@ -612,7 +622,11 @@ class Planner:
                 if area_term in _normalized_name(candidate.name)
                 or area_term in _normalized_name(candidate.address_label or "")
             ]
-            choices = exact_names or matching_labels
+            choices = [c for c in (exact_names or matching_labels) if in_istanbul(c)]
+            if len(choices) > 1:
+                # Prefer the administrative district, never merely an identical name.
+                administrative = [c for c in choices if c.district and normalize(c.district) == area_term]
+                choices = administrative or choices
             if len(choices) != 1:
                 return PlanResult(
                     kind="clarification",
@@ -624,7 +638,7 @@ class Planner:
             assumptions.append(
                 f"'{preferences.search_area}' çevresindeki adaylar yaklaşık "
                 f"{_search_area_radius(preferences.search_area) // 1000} km yarıçapla sınırlandı; "
-                "bu idari sınır doğrulaması değildir."
+                "il/ilçe bağlamı ayrıca sağlayıcı verisiyle doğrulanır; yarıçap ek mesafe filtresidir."
             )
             if origin is None:
                 assumptions.append(
@@ -706,12 +720,20 @@ class Planner:
         ) -> bool:
             if len(selected) >= target_count:
                 return False
+            if len(selected) == target_count - 1 and any(q not in searched_queries for q in unique_queries):
+                wanted = categories_for(" ".join(preferences.preferred_categories))
+                uncovered = [kind for kind in wanted if not any(matches_category_preference([kind], p.categories) for _, p in [*selected, (query, candidate)])]
+                if len(wanted) > 1 and uncovered:
+                    return False
             if not await record_selection(query, candidate, selection_reason, selected):
                 return False
             selected.append((query, candidate))
             return True
 
         while tools.state.agent_steps < MAX_AGENT_STEPS:
+            if preferences.max_total_minutes is not None and tools.state.budget_route_estimates >= MAX_BUDGET_ROUTE_ESTIMATES and len(selected) < target_count:
+                shortfall_reasons.append("Rota tahmini sınırına ulaşıldı; doğrulanamayan ek duraklarla süre bütçesi aşılmadı.")
+                break
             fallback_action = _next_search_action(
                 unique_queries, searched_queries, attempted_alternatives,
                 tools.state.candidates, selected, endpoints, preferences,
@@ -753,12 +775,31 @@ class Planner:
             if alternative_queries:
                 allowed_tool_names.append("find_alternatives")
 
+            # The observation, not a fixed tool order, determines whether another
+            # search is useful. Reuse sufficient, still-unselected real candidates.
+            wanted = categories_for(" ".join(preferences.preferred_categories))
+            uncovered = [kind for kind in wanted if not any(matches_category_preference([kind], p.categories) for _, p in selected)]
+            sufficient_pool = None
+            for candidate_query in alternative_queries:
+                fresh = [p for p in tools.state.candidates.get(candidate_query, []) if is_visit_worthy(p) and _unique_candidate(p, selected, endpoints)]
+                if len(fresh) >= target_count - len(selected) and all(any(matches_category_preference([kind], p.categories) for p in fresh) for kind in uncovered):
+                    sufficient_pool = candidate_query
+                    break
+            if sufficient_pool is not None:
+                allowed_tool_names = [name for name in allowed_tool_names if name != "search_places"]
+                fallback_action = ("find_alternatives", sufficient_pool)
             tool_name, query = fallback_action
             tool_arguments: dict | None = None
             if selector_enabled and llm_decisions < MAX_AGENT_LLM_DECISIONS and allowed_tool_names:
                 llm_decisions += 1
                 agent_state: dict[str, object] = {
+                    "query_options": [{"query_id": f"q{i}", "query": q} for i, q in enumerate(pending_queries)],
+                    "alternative_options": [{"query_id": f"a{i}", "query": q} for i, q in enumerate(alternative_queries)],
                     "target_stop_count": target_count,
+                    "selected_stop_count": len(selected),
+                    "remaining_stop_count": target_count - len(selected),
+                    "budget_rejections": [item.model_dump(mode="json") for item in tools.state.trace.budget_rejections[-8:]],
+                    "reuse_sufficient_pool": sufficient_pool,
                     "selected_stops": [
                         {
                             "query": selected_query,
@@ -817,7 +858,7 @@ class Planner:
                             raise ValueError("invalid_decision_type")
                         tools.state.agent_decisions.append(decision)
                         tools.state.trace.decisions.append(AgentDecisionTrace(
-                            tool_name=decision.tool_name,
+                            tool_name=decision.tool_name if decision.tool_name in tools.available else ("unrecognized_tool" if decision.tool_name else None),
                             reason=_safe_trace_text(decision.reason, max_length=240),
                             done=decision.done,
                         ))
@@ -833,6 +874,9 @@ class Planner:
 
                         if decision.tool_name == "search_places":
                             arguments = AgentSearchArguments.model_validate(decision.arguments)
+                            options = {f"q{i}": q for i, q in enumerate(pending_queries)}
+                            resolved = options.get(arguments.query_id) if arguments.query_id else next((q for q in pending_queries if normalize(q) == normalize(arguments.query or "")), None)
+                            arguments.query = resolved
                             if arguments.query not in pending_queries:
                                 raise ValueError("search_query_not_allowed")
                             if arguments.near is not None and arguments.near != search_focus:
@@ -853,12 +897,14 @@ class Planner:
                             }
                         elif decision.tool_name == "find_alternatives":
                             arguments = AgentAlternativeArguments.model_validate(decision.arguments)
+                            options = {f"a{i}": q for i, q in enumerate(alternative_queries)}
+                            arguments.query = options.get(arguments.query_id) if arguments.query_id else next((q for q in alternative_queries if normalize(q) == normalize(arguments.query or "")), None)
                             if arguments.query not in alternative_queries:
                                 raise ValueError("alternative_query_not_allowed")
                             expected_excluded_id = _alternative_excluded_id(
                                 arguments.query, tools.state.candidates, selected,
                             )
-                            if arguments.excluded_place_id != expected_excluded_id:
+                            if arguments.excluded_place_id is not None and arguments.excluded_place_id != expected_excluded_id:
                                 raise ValueError("excluded_place_not_allowed")
                             if arguments.near is not None and arguments.near != search_focus:
                                 raise ValueError("alternative_center_not_allowed")
@@ -898,6 +944,13 @@ class Planner:
                             "Dil modeli geçersiz bir MCP araç kararı verdi; "
                             "güvenli Planner kurallarına dönüldü."
                         )
+                        if isinstance(error, ValidationError):
+                            tools.state.trace.decisions[-1].validation_errors = [
+                                (str(e['loc'][0]) if e['loc'] and e['loc'][0] in {'query','query_id','limit','near','search_area','excluded_place_id','excluded_place_ids'} else 'field') + ':' + e['type']
+                                for e in error.errors(include_input=False, include_context=False)[:5]
+                            ]
+                        tools.state.trace.decisions[-1].status = "rejected"
+                        tools.state.trace.decisions[-1].rejection_code = tools.state.trace.selector_fallback_reason
                         selector_enabled = False
                         tool_name, query = fallback_action
                         tool_arguments = None
@@ -935,6 +988,14 @@ class Planner:
                     **({"near": near} if near else {}),
                 }
 
+            if tool_arguments is not None and preferences.search_area:
+                tool_arguments["search_area"] = preferences.search_area
+            if tool_arguments is not None and preferences.max_total_minutes is not None and selected:
+                # Keep the verified district, but search near the existing itinerary rather
+                # than spending the route budget on candidates near a distant district centre.
+                tool_arguments["near"] = selected[-1][1].coordinate.model_dump(mode="json")
+            if tool_arguments is not None and tool_name == "find_alternatives":
+                tool_arguments["excluded_place_ids"] = [p.place_id for _, p in selected]
             tools.state.agent_steps += 1
 
             if tool_name == "search_places":
@@ -987,6 +1048,9 @@ class Planner:
                     shortfall_reasons.append(
                         f"'{query}' aramasındaki bazı adaylar {preferences.search_area} bölgesinin dışında kaldı."
                     )
+                previous_ids = {p.place_id for pool in tools.state.candidates.values() for p in pool}
+                if not candidates or {p.place_id for p in candidates} <= previous_ids:
+                    attempted_alternatives.add(query)
                 tools.state.candidates[query] = candidates
                 eligible = [candidate for candidate in candidates if is_visit_worthy(candidate)]
                 tools.state.trace.searches.append(SearchTrace(
@@ -1197,6 +1261,8 @@ class Planner:
                     alternatives = await tools.call("find_alternatives", {
                         "query": replacement_query, "excluded_place_id": current.place_id,
                         "near": current.coordinate.model_dump(mode="json"), "limit": 9,
+                        **({"search_area": preferences.search_area} if preferences.search_area else {}),
+                        "excluded_place_ids": [p.place_id for _, p in selected],
                     }, AlternativeMatches)
                 except ToolUnavailable as error:
                     tools.state.last_error = str(error)
@@ -1322,7 +1388,11 @@ class Planner:
                     )
                 except ToolUnavailable as error:
                     tools.state.last_error = str(error)
-                    details = place_details(place, None)
+                    details = PlaceDetails(
+                        place=place, category=Observation(), visit_minutes=Observation(),
+                        opening_hours=Observation(), admission_fee=Observation(),
+                        wheelchair_accessible=Observation(),
+                    )
                 tools.state.details[place.place_id] = details
 
             route = None

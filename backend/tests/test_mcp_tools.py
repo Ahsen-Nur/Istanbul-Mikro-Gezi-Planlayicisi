@@ -40,7 +40,7 @@ DESTINATION = "openstreetmap:venue:node/106"
 def feature(place_id: str, name: str, coordinates: list[float], category: str = "park") -> dict:
     return {
         "geometry": {"type": "Point", "coordinates": coordinates},
-        "properties": {"name": name, "gid": place_id, "source": "openstreetmap", "category": [category]},
+        "properties": {"name": name, "gid": place_id, "source": "openstreetmap", "category": [category], "region": "İstanbul", "county": "Ümraniye"},
     }
 
 
@@ -49,11 +49,16 @@ def fake_gateway(request: httpx.Request) -> httpx.Response:
         assert "Authorization" not in request.headers
         query = parse_qs(request.content.decode())["data"][0]
         elements = []
+        if 'area.scope' in query:
+            elements = [{'type': 'node', 'id': 101+i, 'lat': 40.991+i*0.005, 'lon': 29.011+i*0.005, 'tags': {'name': f'Test Parkı {i}', 'leisure': 'park'}} for i in range(4)]
         for kind, values in re.findall(r"(node|way|relation)\(id:([\d,]+)\);", query):
             for value in values.split(","):
                 object_id = int(value)
                 tags = (
-                    {"leisure": "park"} if object_id == 101
+                    {"leisure": "park", "opening_hours": "Mo-Su 08:00-20:00",
+                     "fee": "no", "wheelchair": "yes", "internet_access": "wlan",
+                     "socket": "yes", "laptop_friendly": "yes"} if object_id in {401, 402, 403}
+                    else {"leisure": "park"} if object_id == 101
                     else {"leisure": "park"} if object_id == 102
                     else {"tourism": "museum", "opening_hours": "Mo-Su 09:00-18:00"} if object_id == 103
                     else {"historic": "monument"} if object_id == 104
@@ -86,6 +91,12 @@ def fake_gateway(request: httpx.Request) -> httpx.Response:
             return httpx.Response(404, json={"error": "must not re-search this query"})
         if query == "missing":
             return httpx.Response(200, json={"features": []})
+        if query == "complete-evidence":
+            return httpx.Response(200, json={"features": [
+                feature(f"openstreetmap:venue:node/{401 + i}", f"Tam Veri Test Parkı {i + 1}",
+                        [29.01 + i * 0.01, 40.99 + i * 0.01])
+                for i in range(3)
+            ]})
         if query == "unknown-category":
             return httpx.Response(200, json={"features": [
                 feature("openstreetmap:venue:node/108", "Unverified venue", [29.04, 41.02], "unverified"),
@@ -448,7 +459,7 @@ class ProviderTest(unittest.IsolatedAsyncioTestCase):
         })
         business = attraction.model_copy(update={"categories": ["amenity=cafe", "cafe"]})
         self.assertTrue(is_visit_worthy(attraction))
-        self.assertFalse(is_visit_worthy(business))
+        self.assertTrue(is_visit_worthy(business))
         self.assertTrue(matches_category_preference(["Müze"], categories))
         self.assertTrue(matches_category_preference(["tarihi yapilar"], ["historic=monument"]))
         self.assertFalse(matches_category_preference(["müze"], ["amenity=cafe", "cafe"]))

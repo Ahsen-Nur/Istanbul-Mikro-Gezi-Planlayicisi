@@ -1,6 +1,6 @@
 import { Activity, ChevronDown, CircleAlert, Clock3, Info, MapPin, Ticket } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { getToolCalls, type PlanResult, type Stop, type ToolCall } from './api'
+import { getToolCalls, getRunTrace, type DecisionTrace, type PlanResult, type Stop, type ToolCall } from './api'
 
 const names: Record<string, string> = {
   search_places: 'Mekân arama',
@@ -42,6 +42,9 @@ export function StopList({ stops, selected, onSelect }: {
                 <span><MapPin size={14} /> {stop.visit_minutes} dk {details.visit_minutes.status === 'known' ? 'ziyaret' : 'tahmini ziyaret'}</span>
                 <span><Ticket size={14} /> {feeValue ? `${fee.status === 'estimated' ? 'Tahmini ücret' : 'Giriş ücreti'} ${price(feeValue.amount, feeValue.currency)}` : 'Ücret bilinmiyor'}</span>
               </span>
+              {([['Priz', details.power_outlets], ['Wi-Fi', details.wifi], ['Bilgisayarla çalışma', details.laptop_friendly], ['Erişilebilirlik', details.wheelchair_accessible]] as const).map(([label, fact]) =>
+                <span className="unknown" key={label}>{label}: {fact?.status === 'known' && fact.source ? (fact.value ? 'Kaynakta var' : 'Kaynakta yok') : 'Doğrulanmadı'}</span>
+              )}
               {details.category.status === 'unknown' && <span className="unknown">Mekân türü doğrulanamadı</span>}
               {details.opening_hours.status === 'unknown' && (
                 <span className="unknown">
@@ -114,9 +117,11 @@ export function PlanTotals({ result }: { result: PlanResult }) {
 export function ToolActivity({ runId }: { runId: string }) {
   const [calls, setCalls] = useState<ToolCall[] | null>(null)
   const [failed, setFailed] = useState(false)
+  const [decisions, setDecisions] = useState<DecisionTrace[]>([])
 
   useEffect(() => {
     let current = true
+    getRunTrace(runId).then(r => { if (current) setDecisions(r.trace.decisions) }).catch(() => {})
     getToolCalls(runId).then(
       (result) => { if (current) setCalls(result.tool_calls) },
       () => { if (current) setFailed(true) },
@@ -126,6 +131,9 @@ export function ToolActivity({ runId }: { runId: string }) {
 
   return <details className="disclosure note-panel">
     <summary><Activity size={17} /><span>Planlama araçları</span>{calls && <small>{calls.length} çağrı</small>}<ChevronDown size={16} /></summary>
+    {decisions.length > 0 && <ul aria-label="Agent kararları">{decisions.map((decision, index) =>
+      <li key={index}>{decision.status === 'rejected' ? 'Reddedildi' : 'Kabul edildi'} · {decision.tool_name ?? 'Aramayı bitir'} · {decision.reason}{decision.rejection_code && ` (${decision.rejection_code})`}</li>
+    )}</ul>}
     {failed ? <p className="activity-message"><CircleAlert size={16} /> Araç özeti alınamadı.</p> :
       !calls ? <p className="activity-message" role="status">Araç özeti yükleniyor…</p> :
       calls.length === 0 ? <p className="activity-message">Bu çalışmada araç çağrısı kaydedilmedi.</p> :

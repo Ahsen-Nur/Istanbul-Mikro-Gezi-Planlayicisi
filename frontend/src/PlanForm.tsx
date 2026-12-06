@@ -21,7 +21,7 @@ function readPreferences(form: FormData): Preferences {
   if (text('origin')) preferences.start_location = text('origin')
   if (text('destination')) preferences.end_location = text('destination')
   if (form.has('return-to-start')) preferences.return_to_start = true
-  preferences.target_stop_count = Number(text('stop-count') || 5)
+  if (text('stop-count')) preferences.target_stop_count = Number(text('stop-count'))
   if (text('transport')) preferences.transport_profile = text('transport') as Profile
   if (form.has('accessible')) preferences.wheelchair_required = true
   return preferences
@@ -92,7 +92,8 @@ export default function PlanForm({ disabled, onPlan }: Props) {
             <summary><SlidersHorizontal size={18} /><span>Gezi tercihleri</span><small>İsteğe bağlı</small><ChevronDown size={17} /></summary>
             <div className="fields">
               <label>Durak sayısı
-                <select name="stop-count" defaultValue="5">
+                <select name="stop-count" defaultValue="">
+                  <option value="">İsteğimden belirle (belirtilmezse 5)</option>
                   {[3, 4, 5, 6, 7, 8].map((count) => <option key={count} value={count}>{count} durak</option>)}
                 </select>
               </label>
