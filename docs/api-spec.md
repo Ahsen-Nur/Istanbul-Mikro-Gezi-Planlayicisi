@@ -9,6 +9,7 @@ Sürüm `/api/v1`. FastAPI, çalışan sözleşmeyi `/openapi.json` ve etkileşi
 | `POST /api/v1/plans/{plan_id}/revisions` | Plan UUID’si, `feedback`, opsiyonel `preferences` | Yeni `PlanResult`. Kaydedilirse yeni `plan_id` ve önceki `parent_plan_id` döner. |
 | `GET /api/v1/places/search` | `query`, opsiyonel `limit` (1–10, varsayılan 5) | Tipli mekân adaylarından oluşan `candidates` listesi |
 | `GET /api/v1/agent-runs/{run_id}/tool-calls` | Agent çalışmasının UUID’si | `run_id` ve kronolojik `tool_calls` |
+| `GET /api/v1/agent-runs/{run_id}/trace` | Agent çalışmasının UUID’si | Seçici durumu, kararlar, redakte sorgu etiketleri, aday sayıları, seçim/bütçe gerekçeleri ve araç sonuç özetleri |
 | `GET /api/v1/health` | Yok | `{"status":"ok"}` |
 
 ## Plan isteği
@@ -34,7 +35,7 @@ Sürüm `/api/v1`. FastAPI, çalışan sözleşmeyi `/openapi.json` ve etkileşi
 - `locations` konum veya mekân adayları. Sonuç ve çalışma kimlikleri saklanır.
 - `plan` plan üretme girişimi. `ready` kontrolü geçmiş plan, `partial` eksik doğrulama veya veri içeren taslak, `failed` kullanılabilir planın oluşturulamadığı sonuç. Plan kısıtları karşılanmadığında `validation.findings` nedenleri döndürür. Bu durum HTTP isteğinin başarıyla işlenmiş bir sonucudur.
 
-Bir plan, durakların saatlerini, kaynaklı mekân ayrıntılarını, varsa ORS GeoJSON etaplarını, süre ve giriş ücreti tahminlerini ve `assumptions` listesini içerir. Eksik ücret veya rota verisi toplamı güvenilmez kılıyorsa ilgili tahmin `null` kalır. `validation.known_admission_try` yalnızca mevcut TRY ücretlerinin alt toplamıdır. Araç kayıtları araç adı, durum, başlangıç, süre ve kısa operasyonel özetten oluşur.
+Bir plan, durakların saatlerini, kaynaklı mekân ayrıntılarını, varsa ORS GeoJSON etaplarını, süre ve giriş ücreti tahminlerini ve `assumptions` listesini içerir. `max_total_minutes`, aday seçimi sırasında ziyaret süreleriyle birlikte rota tahmini olarak uygulanır ve son doğrulamada yeniden kontrol edilir. Eksik ücret veya rota verisi toplamı güvenilmez kılıyorsa ilgili tahmin `null` kalır. `validation.known_admission_try` yalnızca mevcut TRY ücretlerinin alt toplamıdır. Araç kayıtları araç adı, durum, başlangıç, süre ve hassas içerik taşımayan sonuç özetlerini içerir. Agent izi ham kullanıcı isteğini, prompt'u, LLM yanıtını veya araç argümanlarını içermez.
 
 ## Hatalar
 

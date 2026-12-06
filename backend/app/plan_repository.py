@@ -10,6 +10,8 @@ from .config import Settings
 from .models import AgentRun, Place, Plan, PlanStop, ToolCall
 from .planner import PlanningState
 from .planning_contracts import (
+    AgentRunTrace,
+    AgentRunTraceResponse,
     PlanResult,
     ToolCallsResponse,
     ToolCallSummary,
@@ -104,6 +106,7 @@ class PlanRepository:
                 iteration_count=state.iterations + state.agent_steps,
                 error_code="planning_failed" if result.status == "failed" else None,
                 error_summary=state.last_error,
+                agent_trace=state.trace.model_dump(mode="json"),
             )
             session.add(run)
             session.flush()
@@ -132,4 +135,22 @@ class PlanRepository:
             ).order_by(ToolCall.started_at, ToolCall.id))
             return ToolCallsResponse(
                 run_id=run_id, tool_calls=[ToolCallSummary.model_validate(row) for row in rows],
+            )
+
+    def run_trace(self, run_id: UUID) -> AgentRunTraceResponse | None:
+        with Session(self.engine) as session:
+            run = session.get(AgentRun, run_id)
+            if run is None:
+                return None
+            rows = session.scalars(select(ToolCall).where(
+                ToolCall.agent_run_id == run_id,
+                ToolCall.status.in_(("succeeded", "failed")),
+                ToolCall.duration_ms.is_not(None),
+                ToolCall.result_summary.is_not(None),
+            ).order_by(ToolCall.started_at, ToolCall.id))
+            return AgentRunTraceResponse(
+                run_id=run.id,
+                status=run.status,
+                trace=AgentRunTrace.model_validate(run.agent_trace or {}),
+                tool_calls=[ToolCallSummary.model_validate(row) for row in rows],
             )

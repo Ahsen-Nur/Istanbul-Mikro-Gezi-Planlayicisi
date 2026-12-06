@@ -130,6 +130,7 @@ class AgentRun(Base):
     error_code: Mapped[str | None] = mapped_column(String(100))
     error_summary: Mapped[str | None] = mapped_column(String(500))
     iteration_count: Mapped[int] = mapped_column(server_default="0")
+    agent_trace: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class ToolCall(Base):

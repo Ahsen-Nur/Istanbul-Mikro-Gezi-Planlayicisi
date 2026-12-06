@@ -21,4 +21,6 @@ erDiagram
 
 Plan silinirse durak, çalışma ve çağrılar zincirleme silinir. Bir durağın referans verdiği mekân korunur. Önceki plan silinirse revizyonun üst referansı boşalır. Favori seçimi PostgreSQL’e yazılmaz, tarayıcı plan kimliğini saklar.
 
-`0001` başlangıç şemasını kurar. `0002` sonuç anlık görüntüsü ile revizyon ilişkisini ekler. `alembic check` SQLAlchemy şemasıyla farkı denetler.
+`0001` başlangıç şemasını kurar. `0002` sonuç anlık görüntüsü ile revizyon ilişkisini ekler. `0003` erişilebilirlik katalog alanlarını ekler. `alembic check` SQLAlchemy şemasıyla farkı denetler.
+
+`0004` `agent_runs.agent_trace` JSONB alanını ekler. Yeni veya mevcut veritabanlarında API'yi başlatmadan önce backend dizininde `alembic upgrade head` çalıştırılmalıdır; otomatik PostgreSQL migration testi yalnızca izole test veritabanı yapılandırıldığında çalışır.

@@ -21,6 +21,7 @@ from app.travel.contracts import (
     ItineraryStop,
     Limit,
     PlaceDetails,
+    PlaceCandidate,
     PlaceId,
     PlaceMatches,
     Preferences,
@@ -61,6 +62,14 @@ def create_server(
     transport: httpx.AsyncBaseTransport | None = None, overpass_url: str = OVERPASS_URL,
     nominatim_url: str = NOMINATIM_LOOKUP_URL,
 ) -> FastMCP:
+    discovered_candidates: dict[str, list[PlaceCandidate]] = {}
+
+    def remember_candidates(candidates: list[PlaceCandidate]) -> None:
+        for candidate in candidates:
+            versions = discovered_candidates.setdefault(candidate.place_id, [])
+            if candidate not in versions:
+                versions.append(candidate)
+
     @asynccontextmanager
     async def lifespan(_: FastMCP) -> AsyncIterator[ProviderContext]:
         async with httpx.AsyncClient(
@@ -87,26 +96,35 @@ def create_server(
         )
         tags, metadata_status = await providers.osm.tags_for(candidates)
         enriched = [enriched_candidate(item, tags.get(item.place_id)) for item in candidates]
+        remember_candidates(enriched)
         return PlaceMatches(candidates=enriched, osm_metadata_status=metadata_status)
 
     @server.tool()
     async def geocode_location(query: Query, ctx: Context, limit: Limit = 3) -> PlaceMatches:
         """İstanbul çevresindeki bir açık adresi veya mekân adını koordinat adaylarına çevirir."""
         providers: ProviderContext = ctx.request_context.lifespan_context
-        return PlaceMatches(candidates=await provider_call(providers.heigit.search(query, limit=limit)))
+        candidates = await provider_call(providers.heigit.search(query, limit=limit))
+        remember_candidates(candidates)
+        return PlaceMatches(candidates=candidates)
 
     @server.tool()
     async def get_place_details(
-        place_id: PlaceId, lookup_query: Query, ctx: Context, near: Coordinate | None = None,
+        place_id: PlaceId, lookup_query: Query, ctx: Context,
+        candidate: PlaceCandidate | None = None, near: Coordinate | None = None,
     ) -> PlaceDetails:
-        """Mekân ayrıntılarını getirir. place_id Pelias kimliği, lookup_query mekân adı veya önceki arama metnidir."""
+        """Aday kimliğini koruyarak mekân ayrıntılarını getirir; candidate verilmezse lookup_query kullanılır."""
         providers: ProviderContext = ctx.request_context.lifespan_context
-        candidates = await provider_call(
-            providers.heigit.search(lookup_query, limit=10, venues_only=True, near=near)
-        )
-        candidate = next((item for item in candidates if item.place_id == place_id), None)
         if candidate is None:
-            raise ToolError("place_not_found: Mekân bulunamadı. Aramayı güncelle ve mekân kimliğini yeniden seç.")
+            candidates = await provider_call(
+                providers.heigit.search(lookup_query, limit=10, venues_only=True, near=near)
+            )
+            candidate = next((item for item in candidates if item.place_id == place_id), None)
+            if candidate is None:
+                raise ToolError("place_not_found: Mekân bulunamadı. Aramayı güncelle ve mekân kimliğini yeniden seç.")
+        elif candidate.place_id != place_id:
+            raise ToolError("place_id_mismatch: Mekân kimliği adayla eşleşmiyor.")
+        elif candidate not in discovered_candidates.get(place_id, []):
+            raise ToolError("candidate_mismatch: Mekân adayı keşfedilen sağlayıcı kaydıyla eşleşmiyor.")
         tags_by_id, metadata_status = await providers.osm.tags_for([candidate])
         osm_tags = tags_by_id.get(candidate.place_id)
         candidate = enriched_candidate(candidate, osm_tags)
@@ -157,6 +175,7 @@ def create_server(
         )
         tags, metadata_status = await providers.osm.tags_for(candidates)
         enriched = [enriched_candidate(item, tags.get(item.place_id)) for item in candidates]
+        remember_candidates(enriched)
         return AlternativeMatches(
             candidates=[place for place in enriched if place.place_id != excluded_place_id][:limit],
             osm_metadata_status=metadata_status,

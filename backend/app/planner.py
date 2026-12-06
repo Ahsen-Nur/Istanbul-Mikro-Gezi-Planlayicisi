@@ -14,18 +14,23 @@ from pydantic import BaseModel, ValidationError
 
 from .mcp_client import mcp_session
 from .planning_contracts import (
+    AgentDecisionTrace,
+    AgentRunTrace,
     AgentAlternativeArguments,
+    BudgetRejectionTrace,
+    CandidateSelectionTrace,
     AgentSearchArguments,
     AgentToolDecision,
     Intent,
     PlanRequest,
     PlanResult,
     ScheduledStop,
+    SearchTrace,
     ToolCallSummary,
     TripPreferences,
 )
 from .planning_llm import Interpreter, LLMError
-from .travel.catalog import place_details
+from .travel.catalog import estimated_visit_minutes, place_details
 from .travel.contracts import (
     AlternativeMatches,
     CheckStatus,
@@ -45,6 +50,7 @@ MAX_ATTEMPTS = 3
 MAX_TOOL_CALLS = 50
 MAX_AGENT_STEPS = 16
 MAX_AGENT_LLM_DECISIONS = 3
+MAX_BUDGET_ROUTE_ESTIMATES = 12
 DEFAULT_VISIT_MINUTES = 30
 SEARCH_AREA_RADIUS_METERS = 8_000
 ISTANBUL_SEARCH_RADIUS_METERS = 45_000
@@ -59,11 +65,14 @@ class PlanningState:
     iterations: int = 0
     agent_steps: int = 0
     agent_decisions: list[AgentToolDecision] = field(default_factory=list)
+    trace: AgentRunTrace = field(default_factory=AgentRunTrace)
     observations: list[dict[str, object]] = field(default_factory=list)
     calls: list[ToolCallSummary] = field(default_factory=list)
     candidates: dict[str, list[PlaceCandidate]] = field(default_factory=dict)
     details: dict[str, PlaceDetails] = field(default_factory=dict)
     routes: dict[tuple, Route | None] = field(default_factory=dict)
+    budget_estimates: dict[tuple, float | None] = field(default_factory=dict)
+    budget_route_estimates: int = 0
     last_error: str | None = None
 
 
@@ -90,6 +99,70 @@ def _agent_result(result: BaseModel) -> dict[str, object]:
             snapshot["status"] = result.status
         return snapshot
     return result.model_dump(mode="json", exclude={"geometry"})
+
+
+def _tool_result_summary(name: str, result: BaseModel) -> str:
+    if isinstance(result, PlaceMatches):
+        prefix = "Alternatifler" if isinstance(result, AlternativeMatches) else "Adaylar"
+        return (
+            f"{prefix}: count={len(result.candidates)}, "
+            f"osm_metadata={result.osm_metadata_status}."
+        )
+    if isinstance(result, PlaceDetails):
+        statuses = (
+            f"category={result.category.status},visit_minutes={result.visit_minutes.status},"
+            f"opening_hours={result.opening_hours.status},admission_fee={result.admission_fee.status},"
+            f"accessibility={result.wheelchair_accessible.status}"
+        )
+        return f"Mekân ayrıntı durumları: {statuses}."
+    if isinstance(result, Route):
+        return (
+            f"Rota: duration_seconds={result.duration_seconds:g}, "
+            f"distance_m={result.distance_m:g}."
+        )
+    if isinstance(result, ItineraryCheck):
+        codes = sorted({finding.code for finding in result.findings})
+        return (
+            f"Doğrulama: status={result.status}, "
+            f"scheduled_minutes={result.scheduled_minutes:g}, findings={','.join(codes)}."
+        )
+    return {
+        "validate_itinerary": "Plan doğrulaması tamamlandı.",
+    }.get(name, "Araç çağrısı tamamlandı.")
+
+
+def _safe_trace_text(value: str, *, max_length: int = 160) -> str:
+    text = " ".join(value.split())
+    text = re.sub(
+        r"(?i)\b(?:api[_ -]?key|authorization|token|secret|password)\s*[:=]?\s*[A-Za-z0-9._~+/-]+=*",
+        "[redacted]",
+        text,
+    )
+    text = re.sub(
+        r"(?i)\b(?:bearer\s+|sk-|AIza)[A-Za-z0-9._~+/-]{16,}=*",
+        "[redacted]",
+        text,
+    )
+    text = re.sub(
+        r"\b(?=[A-Za-z0-9._-]{24,}\b)(?=[A-Za-z0-9._-]*[A-Za-z])"
+        r"(?=[A-Za-z0-9._-]*\d)[A-Za-z0-9._-]+\b",
+        "[redacted]",
+        text,
+    )
+    text = re.sub(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", "[redacted]", text)
+    text = re.sub(r"(?<!\w)\+?[\d][\d ().-]{7,}[\d](?!\w)", "[redacted]", text)
+    text = re.sub(
+        r"(?i)\b\d{1,5}\s*(?:no|numara|sok(?:ak)?|sk\.|cad(?:de)?|cd\.|mah(?:allesi)?|apt\.?)\b",
+        "[location redacted]",
+        text,
+    )
+    text = re.sub(
+        r"(?i)\b(?:no|numara|apt\.?|daire)\s*[:#-]?\s*\d{1,5}\b",
+        "[location redacted]",
+        text,
+    )
+    text = re.sub(r"(?<!\w)-?\d{1,3}\.\d{3,}\s*[,;/]\s*-?\d{1,3}\.\d{3,}(?!\w)", "[location redacted]", text)
+    return text[:max_length]
 
 
 class Tools:
@@ -124,6 +197,7 @@ class Tools:
                     "provider_request_rejected": "Seçilen konumlar arasında rota bulunamadı.",
                     "provider_unavailable": "Konum ve rota servisi şu anda kullanılamıyor.",
                     "place_not_found": "Seçilen mekânın ayrıntıları bulunamadı.",
+                    "place_id_mismatch": "Mekân ayrıntı isteğinin kimliği adayla eşleşmedi.",
                 }
                 summary = next((message for code, message in messages.items() if code in text), summary)
                 raise ToolUnavailable(summary)
@@ -134,14 +208,7 @@ class Tools:
                 "arguments": payload,
                 "result": _agent_result(result),
             })
-            summary = {
-                "search_places": "Mekân araması tamamlandı.",
-                "geocode_location": "Konum araması tamamlandı.",
-                "get_place_details": "Mekân ayrıntıları ve bilgi durumları alındı.",
-                "get_route": "Tahmini rota alındı.",
-                "validate_itinerary": "Plan kısıtları kontrol edildi.",
-                "find_alternatives": "Alternatif aday araması tamamlandı.",
-            }[name]
+            summary = _tool_result_summary(name, result)
             if (
                 getattr(result, "osm_metadata_status", None) == "unavailable"
                 and name in {"search_places", "find_alternatives"}
@@ -351,6 +418,83 @@ def _alternative_excluded_id(
     )
 
 
+def _candidate_visit_minutes(candidate: PlaceCandidate, state: PlanningState) -> int:
+    details = state.details.get(candidate.place_id)
+    if details is not None and details.visit_minutes.value is not None:
+        return details.visit_minutes.value
+    for category in candidate.categories:
+        estimate = estimated_visit_minutes(category)
+        if estimate is not None:
+            return estimate
+    return DEFAULT_VISIT_MINUTES
+
+
+async def _route_between(
+    tools: Tools, profile: Profile, start: Coordinate, end: Coordinate,
+) -> Route | None:
+    key = (profile, start.longitude, start.latitude, end.longitude, end.latitude)
+    if key not in tools.state.routes:
+        try:
+            tools.state.routes[key] = await tools.call("get_route", {
+                "profile": profile,
+                "coordinates": [start.model_dump(mode="json"), end.model_dump(mode="json")],
+            }, Route)
+        except ToolUnavailable as error:
+            tools.state.last_error = str(error)
+            tools.state.routes[key] = None
+    return tools.state.routes[key]
+
+
+async def _projected_total_minutes(
+    tools: Tools,
+    selected: list[tuple[str, PlaceCandidate]],
+    origin: Coordinate | None,
+    destination: PlaceCandidate | None,
+    profile: Profile,
+) -> float | None:
+    ordered = _order_stops(
+        selected, origin, destination.coordinate if destination is not None else None,
+    )
+    coordinates = [origin] if origin is not None else []
+    coordinates.extend(candidate.coordinate for _, candidate in ordered)
+    if (
+        destination is not None and ordered
+        and not _same_place(ordered[-1][1], destination)
+    ):
+        coordinates.append(destination.coordinate)
+
+    route_seconds = 0.0
+    if len(coordinates) > 1:
+        key = (profile, *((
+            coordinate.longitude, coordinate.latitude,
+        ) for coordinate in coordinates))
+        if key not in tools.state.budget_estimates:
+            if tools.state.budget_route_estimates >= MAX_BUDGET_ROUTE_ESTIMATES:
+                tools.state.budget_estimates[key] = None
+            else:
+                tools.state.budget_route_estimates += 1
+                try:
+                    route = await tools.call("get_route", {
+                        "profile": profile,
+                        "coordinates": [coordinate.model_dump(mode="json") for coordinate in coordinates],
+                    }, Route)
+                except ToolUnavailable as error:
+                    tools.state.last_error = str(error)
+                    tools.state.budget_estimates[key] = None
+                else:
+                    tools.state.budget_estimates[key] = route.duration_seconds / 60
+        estimate = tools.state.budget_estimates[key]
+        if estimate is None:
+            return None
+        route_seconds = estimate * 60
+
+    visit_seconds = sum(
+        _candidate_visit_minutes(candidate, tools.state) * 60
+        for _, candidate in ordered
+    )
+    return (route_seconds + visit_seconds) / 60
+
+
 class Planner:
     def __init__(self, interpreter: Interpreter):
         self.interpreter = interpreter
@@ -514,6 +658,59 @@ class Planner:
         last_search_query: str | None = None
         selector_enabled = callable(getattr(type(self.interpreter), "select_tool", None))
         llm_decisions = 0
+        if not selector_enabled:
+            tools.state.trace.selector_status = "fallback"
+            tools.state.trace.selector_fallback_reason = "selector_unavailable"
+
+        async def record_selection(
+            query: str,
+            candidate: PlaceCandidate,
+            selection_reason: str,
+            base_selection: list[tuple[str, PlaceCandidate]],
+        ) -> bool:
+            projected_minutes = None
+            if preferences.max_total_minutes is not None:
+                projected_minutes = await _projected_total_minutes(
+                    tools, [*base_selection, (query, candidate)], origin,
+                    destination_place, profile,
+                )
+                if projected_minutes is None:
+                    tools.state.trace.budget_rejections.append(BudgetRejectionTrace(
+                        place_id=candidate.place_id,
+                        max_total_minutes=preferences.max_total_minutes,
+                        reason=(
+                            "estimate_limit"
+                            if tools.state.budget_route_estimates >= MAX_BUDGET_ROUTE_ESTIMATES
+                            else "route_unavailable"
+                        ),
+                    ))
+                    return False
+                if projected_minutes > preferences.max_total_minutes:
+                    tools.state.trace.budget_rejections.append(BudgetRejectionTrace(
+                        place_id=candidate.place_id,
+                        max_total_minutes=preferences.max_total_minutes,
+                        projected_total_minutes=projected_minutes,
+                        reason="duration_exceeded",
+                    ))
+                    return False
+            tools.state.trace.selections.append(CandidateSelectionTrace(
+                place_id=candidate.place_id,
+                preference_match=_preferred_candidate(candidate, preferences),
+                selection_reason=selection_reason,
+                projected_total_minutes=projected_minutes,
+            ))
+            return True
+
+        async def add_candidate(
+            query: str, candidate: PlaceCandidate, selection_reason: str,
+        ) -> bool:
+            if len(selected) >= target_count:
+                return False
+            if not await record_selection(query, candidate, selection_reason, selected):
+                return False
+            selected.append((query, candidate))
+            return True
+
         while tools.state.agent_steps < MAX_AGENT_STEPS:
             fallback_action = _next_search_action(
                 unique_queries, searched_queries, attempted_alternatives,
@@ -607,6 +804,8 @@ class Planner:
                     )
                 except LLMError as error:
                     logger.warning("LLM MCP selection failed; using planner fallback: code=%s", error.code)
+                    tools.state.trace.selector_status = "fallback"
+                    tools.state.trace.selector_fallback_reason = error.code
                     tools.state.last_error = (
                         f"Dil modeli araç seçimi kullanılamadı ({error.code}); "
                         "kalan aramalar güvenli Planner kurallarıyla yürütüldü."
@@ -617,7 +816,14 @@ class Planner:
                         if not isinstance(decision, AgentToolDecision):
                             raise ValueError("invalid_decision_type")
                         tools.state.agent_decisions.append(decision)
+                        tools.state.trace.decisions.append(AgentDecisionTrace(
+                            tool_name=decision.tool_name,
+                            reason=_safe_trace_text(decision.reason, max_length=240),
+                            done=decision.done,
+                        ))
+                        tools.state.trace.selector_status = "active"
                         if decision.done:
+                            tools.state.trace.selector_status = "done"
                             break
                         if (
                             decision.tool_name not in allowed_tool_names
@@ -673,8 +879,21 @@ class Planner:
                             }
                         else:
                             raise ValueError("unknown_tool")
-                    except (ValidationError, ValueError):
+                    except (ValidationError, ValueError) as error:
                         logger.warning("LLM MCP selection rejected; using planner fallback")
+                        tools.state.trace.selector_status = "fallback"
+                        tools.state.trace.selector_fallback_reason = (
+                            "invalid_tool_arguments"
+                            if isinstance(error, ValidationError)
+                            else str(error)
+                            if str(error) in {
+                                "invalid_decision_type", "tool_not_allowed",
+                                "search_query_not_allowed", "search_center_not_allowed",
+                                "alternative_query_not_allowed", "excluded_place_not_allowed",
+                                "alternative_center_not_allowed", "unknown_tool",
+                            }
+                            else "decision_rejected"
+                        )
                         tools.state.last_error = (
                             "Dil modeli geçersiz bir MCP araç kararı verdi; "
                             "güvenli Planner kurallarına dönüldü."
@@ -684,6 +903,8 @@ class Planner:
                         tool_arguments = None
             elif selector_enabled and llm_decisions >= MAX_AGENT_LLM_DECISIONS:
                 selector_enabled = False
+                tools.state.trace.selector_status = "fallback"
+                tools.state.trace.selector_fallback_reason = "decision_limit"
                 assumptions.append(
                     "LLM araç kararı sınırına ulaşıldı; kalan keşif adımları Planner kurallarıyla yürütüldü."
                 )
@@ -735,6 +956,13 @@ class Planner:
                         PlaceMatches,
                     )
                 except ToolUnavailable as error:
+                    tools.state.trace.searches.append(SearchTrace(
+                        tool_name="search_places",
+                        query=_safe_trace_text(search_query),
+                        candidate_count=0,
+                        eligible_candidate_count=0,
+                        status="failed",
+                    ))
                     if not selected:
                         raise
                     tools.state.last_error = str(error)
@@ -761,18 +989,31 @@ class Planner:
                     )
                 tools.state.candidates[query] = candidates
                 eligible = [candidate for candidate in candidates if is_visit_worthy(candidate)]
+                tools.state.trace.searches.append(SearchTrace(
+                    tool_name="search_places",
+                    query=_safe_trace_text(search_query),
+                    candidate_count=len(found.candidates),
+                    eligible_candidate_count=len(eligible),
+                    status="succeeded",
+                ))
                 available = [
                     candidate for candidate in eligible
                     if _unique_candidate(candidate, selected, endpoints)
                 ]
                 if available:
-                    candidate = next(
-                        (item for item in available if _preferred_candidate(item, preferences)),
-                        None,
-                    )
-                    chosen = candidate or available[0]
-                    selected.append((query, chosen))
-                    if preferences.preferred_categories and not _preferred_candidate(chosen, preferences):
+                    available.sort(key=lambda item: not _preferred_candidate(item, preferences))
+                    chosen = None
+                    for candidate in available:
+                        matched = _preferred_candidate(candidate, preferences)
+                        reason = "preferred_search_result" if matched else "first_eligible"
+                        if await add_candidate(query, candidate, reason):
+                            chosen = candidate
+                            break
+                    if (
+                        chosen is not None
+                        and preferences.preferred_categories
+                        and not _preferred_candidate(chosen, preferences)
+                    ):
                         note = "Kategori tercihleri yumuşak tercih olarak ele alındı; bazı duraklar farklı kategorilerde olabilir."
                         if note not in assumptions:
                             assumptions.append(note)
@@ -802,6 +1043,13 @@ class Planner:
                     AlternativeMatches,
                 )
             except ToolUnavailable as error:
+                tools.state.trace.searches.append(SearchTrace(
+                    tool_name="find_alternatives",
+                    query=_safe_trace_text(alternative_query),
+                    candidate_count=0,
+                    eligible_candidate_count=0,
+                    status="failed",
+                ))
                 tools.state.last_error = str(error)
                 shortfall_reasons.append(f"'{query}' için alternatif mekân araması tamamlanamadı.")
                 break
@@ -835,12 +1083,21 @@ class Planner:
                     )
                 )
             ]
+            tools.state.trace.searches.append(SearchTrace(
+                tool_name="find_alternatives",
+                query=_safe_trace_text(alternative_query),
+                candidate_count=len(alternatives.candidates),
+                eligible_candidate_count=len(available),
+                status="succeeded",
+            ))
             available.sort(key=lambda item: not _preferred_candidate(item, preferences))
             for candidate in available:
                 if len(selected) >= target_count:
                     break
-                selected.append((query, candidate))
-                if preferences.preferred_categories and not _preferred_candidate(candidate, preferences):
+                matched = _preferred_candidate(candidate, preferences)
+                if not await add_candidate(query, candidate, "alternative"):
+                    continue
+                if preferences.preferred_categories and not matched:
                     note = "Kategori tercihleri yumuşak tercih olarak ele alındı; bazı duraklar farklı kategorilerde olabilir."
                     if note not in assumptions:
                         assumptions.append(note)
@@ -864,6 +1121,8 @@ class Planner:
         end_coordinate = destination_place.coordinate if destination_place else None
         selected = _order_stops(selected, origin, end_coordinate)
         if not selected:
+            if tools.state.trace.budget_rejections:
+                shortfall_reasons.append("Süre bütçesi nedeniyle uygun adaylar plana eklenmedi.")
             shortfall_reasons.append("Güvenilir kaynaklardan ziyaret edilebilecek bir mekân adayı bulunamadı.")
             missing = target_count
             return PlanResult(
@@ -907,17 +1166,26 @@ class Planner:
             )
             index = min(flagged - 1, len(selected) - 1)
             query, current = selected[index]
-            remaining = [place for position, (_, place) in enumerate(selected) if position != index]
+            remaining_selection = [
+                item for position, item in enumerate(selected) if position != index
+            ]
+            remaining = [place for _, place in remaining_selection]
             pool = tools.state.candidates.setdefault(query, [])
             replacement_options = [
                 item for item in pool
                 if is_visit_worthy(item)
                 and not any(_same_place(item, place) for place in [current, *remaining, *endpoints])
             ]
-            replacement = next(
-                (item for item in replacement_options if _preferred_candidate(item, preferences)),
-                replacement_options[0] if replacement_options else None,
+            replacement = None
+            replacement_options.sort(
+                key=lambda item: not _preferred_candidate(item, preferences),
             )
+            for candidate in replacement_options:
+                if await record_selection(
+                    query, candidate, "alternative", remaining_selection,
+                ):
+                    replacement = candidate
+                    break
             if replacement is None:
                 try:
                     replacement_query = query
@@ -945,18 +1213,23 @@ class Planner:
                         )
                     ):
                         pool.append(candidate)
-                replacement = next((
-                    item for item in alternatives.candidates
-                    if is_visit_worthy(item)
-                    and not any(_same_place(item, place) for place in [current, *remaining, *endpoints])
-                    and (
-                        not preferences.search_area
-                        or (
-                            search_area_center is not None
-                            and _matches_search_area(item, preferences.search_area, search_area_center)
+                for candidate in alternatives.candidates:
+                    if (
+                        is_visit_worthy(candidate)
+                        and not any(_same_place(candidate, place) for place in [current, *remaining, *endpoints])
+                        and (
+                            not preferences.search_area
+                            or (
+                                search_area_center is not None
+                                and _matches_search_area(candidate, preferences.search_area, search_area_center)
+                            )
                         )
-                    )
-                ), None)
+                        and await record_selection(
+                            query, candidate, "alternative", remaining_selection,
+                        )
+                    ):
+                        replacement = candidate
+                        break
             if replacement is None:
                 break
             selected[index] = query, replacement
@@ -986,6 +1259,11 @@ class Planner:
             assumptions.append("Eksik rota etapları zaman çizelgesine eklenemedi. İlgili varış saatleri geçicidir.")
         missing_stop_count = max(target_count - len(stops), 0)
         if missing_stop_count:
+            if (
+                tools.state.trace.budget_rejections
+                and "Süre bütçesi nedeniyle uygun adaylar plana eklenmedi." not in shortfall_reasons
+            ):
+                shortfall_reasons.append("Süre bütçesi nedeniyle uygun adaylar plana eklenmedi.")
             shortfall_reasons.append(
                 f"{missing_stop_count} ek uygun ve benzersiz durak bulunamadı; yalnızca doğrulanabilir mekân adayları gösteriliyor."
             )
@@ -1036,7 +1314,11 @@ class Planner:
             if details is None:
                 try:
                     details = await tools.call(
-                        "get_place_details", {"place_id": place.place_id, "lookup_query": query}, PlaceDetails,
+                        "get_place_details", {
+                            "place_id": place.place_id,
+                            "lookup_query": query,
+                            "candidate": place.model_dump(mode="json"),
+                        }, PlaceDetails,
                     )
                 except ToolUnavailable as error:
                     tools.state.last_error = str(error)
@@ -1045,17 +1327,7 @@ class Planner:
 
             route = None
             if previous is not None:
-                key = (profile, previous.longitude, previous.latitude, place.coordinate.longitude, place.coordinate.latitude)
-                if key not in tools.state.routes:
-                    try:
-                        tools.state.routes[key] = await tools.call("get_route", {
-                            "profile": profile,
-                            "coordinates": [previous.model_dump(mode="json"), place.coordinate.model_dump(mode="json")],
-                        }, Route)
-                    except ToolUnavailable as error:
-                        tools.state.last_error = str(error)
-                        tools.state.routes[key] = None
-                route = tools.state.routes[key]
+                route = await _route_between(tools, profile, previous, place.coordinate)
 
             cursor += timedelta(seconds=route.duration_seconds if route else 0)
             minutes = details.visit_minutes.value or DEFAULT_VISIT_MINUTES
@@ -1078,23 +1350,9 @@ class Planner:
         ending_route = None
         ending_travel_seconds = None
         if destination is not None and selected and previous is not None and not _same_place(selected[-1][1], destination):
-            key = (
-                profile, previous.longitude, previous.latitude,
-                destination.coordinate.longitude, destination.coordinate.latitude,
+            ending_route = await _route_between(
+                tools, profile, previous, destination.coordinate,
             )
-            if key not in tools.state.routes:
-                try:
-                    tools.state.routes[key] = await tools.call("get_route", {
-                        "profile": profile,
-                        "coordinates": [
-                            previous.model_dump(mode="json"),
-                            destination.coordinate.model_dump(mode="json"),
-                        ],
-                    }, Route)
-                except ToolUnavailable as error:
-                    tools.state.last_error = str(error)
-                    tools.state.routes[key] = None
-            ending_route = tools.state.routes[key]
             if ending_route is not None:
                 ending_travel_seconds = ending_route.duration_seconds
 

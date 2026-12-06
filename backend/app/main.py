@@ -14,6 +14,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from .plan_repository import PlanRepository, dispose_repository, get_repository
 from .planner import Planner, ToolUnavailable, search_places
 from .planning_contracts import (
+    AgentRunTraceResponse,
     ErrorDetail,
     ErrorResponse,
     PlanRequest,
@@ -163,6 +164,14 @@ def tool_calls(run_id: UUID, storage: Storage) -> ToolCallsResponse:
     if records is None:
         raise endpoint_error(404, "run_not_found", "Agent çalışması bulunamadı.")
     return records
+
+
+@api.get("/agent-runs/{run_id}/trace", tags=["agent"], responses={404: {"model": ErrorResponse}})
+def agent_run_trace(run_id: UUID, storage: Storage) -> AgentRunTraceResponse:
+    record = storage.run_trace(run_id)
+    if record is None:
+        raise endpoint_error(404, "run_not_found", "Agent çalışması bulunamadı.")
+    return record
 
 
 app.include_router(api)

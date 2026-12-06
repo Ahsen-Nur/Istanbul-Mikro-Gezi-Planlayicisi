@@ -58,6 +58,7 @@ def fake_gateway(request: httpx.Request) -> httpx.Response:
                     else {"tourism": "museum", "opening_hours": "Mo-Su 09:00-18:00"} if object_id == 103
                     else {"historic": "monument"} if object_id == 104
                     else {"tourism": "museum"} if object_id == 107
+                    else {} if object_id == 108
                     else {"amenity": "cafe"} if object_id == 301
                     else {"amenity": "university"} if object_id == 302
                     else {"tourism": "attraction"}
@@ -81,8 +82,14 @@ def fake_gateway(request: httpx.Request) -> httpx.Response:
         query = request.url.params["text"]
         if query == "rate limit":
             return httpx.Response(429, json={"secret": "test-only"})
+        if query == "__identity_only__":
+            return httpx.Response(404, json={"error": "must not re-search this query"})
         if query == "missing":
             return httpx.Response(200, json={"features": []})
+        if query == "unknown-category":
+            return httpx.Response(200, json={"features": [
+                feature("openstreetmap:venue:node/108", "Unverified venue", [29.04, 41.02], "unverified"),
+            ]})
         if query == "business-only":
             return httpx.Response(200, json={"features": [
                 feature("openstreetmap:venue:node/301", "Test Cafe", [29.01, 40.99], "cafe"),
@@ -167,7 +174,10 @@ def fake_gateway(request: httpx.Request) -> httpx.Response:
         return httpx.Response(404, json={"error": "test route is unavailable"})
     return httpx.Response(200, json={"features": [{
         "geometry": {"type": "LineString", "coordinates": body["coordinates"]},
-        "properties": {"summary": {"distance": 1500, "duration": 1140}},
+        "properties": {"summary": {
+            "distance": 1500 * (len(body["coordinates"]) - 1),
+            "duration": 1140 * (len(body["coordinates"]) - 1),
+        }},
     }]})
 
 
@@ -245,6 +255,60 @@ class MCPToolsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(details["category"]["value"], "museum")
         self.assertEqual(details["opening_hours"]["status"], "known")
         self.assertEqual(len(details["opening_hours"]["value"]), 7)
+
+    async def test_place_details_reuse_the_supplied_candidate_identity(self):
+        async with client() as session:
+            found = await session.call_tool("search_places", {"query": "park"})
+            candidate = found.structuredContent["candidates"][0]
+            await session.call_tool("search_places", {"query": "garden"})
+            details = await session.call_tool("get_place_details", {
+                "place_id": candidate["place_id"],
+                "lookup_query": "__identity_only__",
+                "candidate": candidate,
+            })
+        self.assertFalse(details.isError, details.content)
+        self.assertEqual(details.structuredContent["place"]["place_id"], candidate["place_id"])
+
+    async def test_place_details_reject_tampered_candidate_coordinates(self):
+        async with client() as session:
+            found = await session.call_tool("search_places", {"query": "park"})
+            candidate = found.structuredContent["candidates"][0]
+            candidate["coordinate"]["longitude"] += 0.1
+            details = await session.call_tool("get_place_details", {
+                "place_id": candidate["place_id"],
+                "lookup_query": "__identity_only__",
+                "candidate": candidate,
+            })
+        self.assertTrue(details.isError)
+        self.assertIn("candidate_mismatch", str(details.content))
+
+    async def test_place_details_reject_candidate_id_mismatch(self):
+        async with client() as session:
+            found = await session.call_tool("search_places", {"query": "park"})
+            candidate = found.structuredContent["candidates"][0]
+            wrong_candidate = found.structuredContent["candidates"][1]
+            details = await session.call_tool("get_place_details", {
+                "place_id": candidate["place_id"],
+                "lookup_query": "__identity_only__",
+                "candidate": wrong_candidate,
+            })
+        self.assertTrue(details.isError)
+        self.assertIn("place_id_mismatch", str(details.content))
+
+    async def test_missing_osm_facts_remain_unknown_for_supplied_candidate(self):
+        async with client() as session:
+            found = await session.call_tool("search_places", {"query": "unknown-category"})
+            candidate = found.structuredContent["candidates"][0]
+            details = await session.call_tool("get_place_details", {
+                "place_id": candidate["place_id"],
+                "lookup_query": "__identity_only__",
+                "candidate": candidate,
+            })
+        self.assertFalse(details.isError, details.content)
+        for field in ("opening_hours", "admission_fee", "wheelchair_accessible"):
+            self.assertEqual(details.structuredContent[field]["status"], "unknown")
+            self.assertIsNone(details.structuredContent[field]["value"])
+        self.assertEqual(details.structuredContent["category"]["status"], "unknown")
 
     async def test_protocol_errors_and_empty_result(self):
         async with client() as session:

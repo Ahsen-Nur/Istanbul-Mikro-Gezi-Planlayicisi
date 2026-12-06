@@ -76,7 +76,7 @@ curl --fail http://127.0.0.1:8000/api/v1/plans \
   -d '{"message":"Selam!"}'
 ```
 
-Model, isteğin türünü ve tercihlerini çıkarır. Agent, MCP keşfi sonrasında gerekli araçları seçer ve plan başına en fazla üç değerlendirme ile 25 araç çağrısı yapar. Kısıt ihlalinde veya rota etabı oluşturulamadığında alternatif aday arar. Revizyonlar yeni plan kimliği alır. [REST sözleşmesi](../docs/api-spec.md)
+Model, isteğin türünü ve tercihlerini çıkarır. Agent, MCP keşfi sonrasında gerekli araçları seçer ve plan başına en fazla üç değerlendirme ile 50 MCP araç çağrısı yapar. Kısıt ihlalinde veya rota etabı oluşturulamadığında alternatif aday arar. Revizyonlar yeni plan kimliği alır. [REST sözleşmesi](../docs/api-spec.md)
 
 `ruff check backend` kullanmak için sanal ortama `python -m pip install ruff` ile Ruff’u kurun.
 

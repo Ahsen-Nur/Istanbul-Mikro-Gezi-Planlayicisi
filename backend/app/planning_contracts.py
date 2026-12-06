@@ -8,6 +8,7 @@ from .travel.contracts import (
     Coordinate,
     ItineraryCheck,
     Limit,
+    Minutes,
     Money,
     PlaceId,
     PlaceCandidate,
@@ -136,6 +137,52 @@ class ToolCallSummary(BaseModel):
 
 class ToolCallsResponse(BaseModel):
     run_id: UUID
+    tool_calls: list[ToolCallSummary]
+
+
+class AgentDecisionTrace(BaseModel):
+    tool_name: str | None = None
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=240)]
+    done: bool
+
+
+class SearchTrace(BaseModel):
+    tool_name: Literal["search_places", "find_alternatives"]
+    query: Annotated[str, StringConstraints(max_length=160)]
+    candidate_count: Annotated[int, Field(ge=0)]
+    eligible_candidate_count: Annotated[int, Field(ge=0)]
+    status: Literal["succeeded", "failed"]
+
+
+class CandidateSelectionTrace(BaseModel):
+    place_id: PlaceId
+    preference_match: bool
+    selection_reason: Literal["preferred_search_result", "first_eligible", "alternative"]
+    projected_total_minutes: Annotated[float | None, Field(ge=0, allow_inf_nan=False)] = None
+
+
+class BudgetRejectionTrace(BaseModel):
+    place_id: PlaceId
+    max_total_minutes: Minutes
+    projected_total_minutes: Annotated[float | None, Field(ge=0, allow_inf_nan=False)] = None
+    reason: Literal["duration_exceeded", "route_unavailable", "estimate_limit"]
+
+
+class AgentRunTrace(BaseModel):
+    selector_status: Literal["not_used", "active", "fallback", "done"] = "not_used"
+    selector_fallback_reason: Annotated[
+        str | None, StringConstraints(pattern=r"^[a-z0-9_]{1,64}$")
+    ] = None
+    decisions: Annotated[list[AgentDecisionTrace], Field(max_length=3)] = Field(default_factory=list)
+    searches: Annotated[list[SearchTrace], Field(max_length=50)] = Field(default_factory=list)
+    selections: Annotated[list[CandidateSelectionTrace], Field(max_length=50)] = Field(default_factory=list)
+    budget_rejections: Annotated[list[BudgetRejectionTrace], Field(max_length=256)] = Field(default_factory=list)
+
+
+class AgentRunTraceResponse(BaseModel):
+    run_id: UUID
+    status: Literal["running", "succeeded", "failed", "cancelled"]
+    trace: AgentRunTrace
     tool_calls: list[ToolCallSummary]
 
 

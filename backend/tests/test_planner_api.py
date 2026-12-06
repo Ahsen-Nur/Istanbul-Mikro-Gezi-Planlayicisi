@@ -8,9 +8,16 @@ from uuid import uuid4
 import httpx
 from fastapi.testclient import TestClient
 
-from app.main import app, get_planner, llm_error
-from app.planner import Planner
-from app.planning_contracts import AgentToolDecision, Intent, PlanRequest
+from app.main import app, get_planner, llm_error, repository
+from app.planner import Planner, _safe_trace_text
+from app.planning_contracts import (
+    BudgetRejectionTrace,
+    AgentRunTrace,
+    AgentRunTraceResponse,
+    AgentToolDecision,
+    Intent,
+    PlanRequest,
+)
 from app.planning_llm import ChatInterpreter, LLMError, LLMSettings
 from test_mcp_tools import THIRD, client
 
@@ -93,10 +100,19 @@ class ModelAdapterTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sent_context["planning_state"], planning_state)
         self.assertEqual(decision.tool_name, "search_places")
         self.assertFalse(decision.done)
+        system_prompt = captured_payload["messages"][0]["content"]
+        self.assertIn('"tool_name":null', system_prompt)
+        self.assertIn('"done":true', system_prompt)
 
     async def test_malformed_tool_decision_is_rejected(self):
         real_client = httpx.AsyncClient
-        for content in ("not json", json.dumps({"tool_name": "search_places", "done": False})):
+        for content in (
+            "not json",
+            json.dumps({
+                "tool_name": "search_places", "arguments": {"query": "private-user-value"},
+                "done": False,
+            }),
+        ):
             fake = httpx.MockTransport(lambda request, content=content: httpx.Response(
                 200, json={"choices": [{"message": {"content": content}}]},
             ))
@@ -108,12 +124,21 @@ class ModelAdapterTest(unittest.IsolatedAsyncioTestCase):
                 kwargs["transport"] = fake
                 return real_client(**kwargs)
 
-            with patch("app.planning_llm.httpx.AsyncClient", client_factory), self.assertRaises(LLMError) as raised:
+            with (
+                patch("app.planning_llm.httpx.AsyncClient", client_factory),
+                self.assertLogs("app.planning_llm", level="WARNING") as captured,
+                self.assertRaises(LLMError) as raised,
+            ):
                 await ChatInterpreter(settings).select_tool(
                     PlanRequest(message="Gezi planla"), Intent(action="plan"),
                     {}, [], ["search_places"],
                 )
             self.assertEqual(raised.exception.code, "llm_invalid_response")
+            diagnostics = "\n".join(captured.output)
+            self.assertIn("loc", diagnostics)
+            self.assertIn("type", diagnostics)
+            self.assertIn("message", diagnostics)
+            self.assertNotIn("private-user-value", diagnostics)
 
     async def test_invalid_provider_body_is_sanitized(self):
         http_client = httpx.AsyncClient
@@ -307,6 +332,30 @@ class LLMErrorMappingTest(unittest.IsolatedAsyncioTestCase):
 
 
 class PlannerTest(unittest.IsolatedAsyncioTestCase):
+    def test_trace_accepts_rejections_beyond_previous_limit(self):
+        rejection = BudgetRejectionTrace(
+            place_id="openstreetmap:venue:node/101",
+            max_total_minutes=120,
+            reason="duration_exceeded",
+            projected_total_minutes=150,
+        )
+        trace = AgentRunTrace(budget_rejections=[rejection] * 129)
+        self.assertEqual(len(trace.budget_rejections), 129)
+
+    def test_trace_text_redacts_sensitive_values(self):
+        private_values = (
+            "555 123 4567",
+            "person@example.com",
+            "api_key=SECRET_VALUE",
+            "sk-test-0123456789abcdefgh",
+            "12 Cadde",
+            "No: 14",
+            "29.123456, 41.123456",
+        )
+        safe = _safe_trace_text(" ".join(private_values))
+        for value in private_values:
+            self.assertNotIn(value, safe)
+
     async def run_plan(
         self, action, queries, preferences=None, *, request_preferences=None, mocked=True,
         interpreter=None,
@@ -431,6 +480,12 @@ class PlannerTest(unittest.IsolatedAsyncioTestCase):
             {"search_places", "geocode_location", "get_place_details", "get_route", "validate_itinerary", "find_alternatives"},
         )
         self.assertEqual(len(result.stops), 3)
+        self.assertEqual(state.trace.selector_status, "active")
+        self.assertEqual([item.tool_name for item in state.trace.decisions], [
+            "search_places", "find_alternatives",
+        ])
+        self.assertTrue(state.trace.searches)
+        self.assertGreater(state.trace.searches[0].candidate_count, 0)
 
     async def test_invalid_llm_tool_and_query_fall_back_without_calling_them(self):
         for interpreter in (
@@ -447,6 +502,11 @@ class PlannerTest(unittest.IsolatedAsyncioTestCase):
                     [observation["arguments"].get("query") for observation in state.observations],
                 )
                 self.assertTrue(any("geçersiz" in item for item in result.assumptions))
+                self.assertEqual(state.trace.selector_status, "fallback")
+                self.assertIn(
+                    state.trace.selector_fallback_reason,
+                    {"tool_not_allowed", "search_query_not_allowed"},
+                )
 
     async def test_llm_tool_selection_failure_uses_safe_planner_policy(self):
         class UnavailableInterpreter:
@@ -463,6 +523,45 @@ class PlannerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.status, "partial")
         self.assertTrue(any("Planner kurallarıyla" in item for item in result.assumptions))
         self.assertTrue(any(call.tool_name == "search_places" for call in state.calls))
+        self.assertEqual(state.trace.selector_status, "fallback")
+        self.assertEqual(state.trace.selector_fallback_reason, "llm_unavailable")
+
+    async def test_duration_budget_counts_every_route_leg_and_visit(self):
+        result, state = await self.run_plan(
+            "plan", ["many"],
+            request_preferences={"target_stop_count": 3, "max_total_minutes": 130},
+        )
+        self.assertEqual(len(result.stops), 3)
+        self.assertEqual(result.estimated_duration_minutes, 128)
+        self.assertEqual(result.validation.scheduled_minutes, 128)
+        self.assertTrue(all(
+            item.projected_total_minutes is None or item.projected_total_minutes <= 130
+            for item in state.trace.selections
+        ))
+
+    async def test_duration_budget_rejects_candidate_combination_that_does_not_fit(self):
+        result, state = await self.run_plan(
+            "plan", ["many"],
+            request_preferences={"target_stop_count": 3, "max_total_minutes": 120},
+        )
+        self.assertEqual(len(result.stops), 2)
+        self.assertEqual(result.status, "partial")
+        self.assertLessEqual(result.validation.scheduled_minutes, 120)
+        self.assertTrue(any(
+            item.reason == "duration_exceeded" and item.projected_total_minutes == 128
+            for item in state.trace.budget_rejections
+        ))
+        self.assertTrue(any("Süre bütçesi" in item for item in result.shortfall_reasons))
+
+    async def test_no_candidate_fitting_duration_budget_never_returns_success(self):
+        result, state = await self.run_plan(
+            "plan", ["many"],
+            request_preferences={"target_stop_count": 3, "max_total_minutes": 20},
+        )
+        self.assertEqual(result.status, "failed")
+        self.assertEqual(result.stops, [])
+        self.assertTrue(state.trace.budget_rejections)
+        self.assertTrue(any("Süre bütçesi" in item for item in result.shortfall_reasons))
 
     async def test_llm_done_still_runs_mandatory_itinerary_validation(self):
         interpreter = self.dynamic_interpreter(decisions=[
@@ -557,11 +656,28 @@ class PlannerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([call.tool_name for call in state.calls].count("validate_itinerary"), 2)
         self.assertIn("find_alternatives", [call.tool_name for call in state.calls])
 
+    async def test_replanned_replacement_must_fit_duration_budget(self):
+        async def projected_total(tools, selected, origin, destination, profile):
+            return 150 if any(place.place_id == THIRD for _, place in selected) else 30
+
+        with patch("app.planner._projected_total_minutes", side_effect=projected_total):
+            result, state = await self.run_plan(
+                "plan", ["park", "route retry"],
+                request_preferences={"target_stop_count": 3, "max_total_minutes": 120},
+            )
+
+        self.assertNotIn(THIRD, {stop.details.place.place_id for stop in result.stops})
+        self.assertTrue(any(
+            item.place_id == THIRD and item.reason == "duration_exceeded"
+            for item in state.trace.budget_rejections
+        ))
+
     async def test_replanning_stops_when_no_new_candidate_fits(self):
         result, state = await self.run_plan("plan", ["park"], {"max_total_minutes": 1})
         self.assertEqual(result.status, "failed")
-        self.assertEqual(len(result.stops), 2)
-        self.assertEqual(result.missing_stop_count, 3)
+        self.assertEqual(result.stops, [])
+        self.assertEqual(result.missing_stop_count, 5)
+        self.assertIn("Süre bütçesi nedeniyle uygun adaylar plana eklenmedi.", result.shortfall_reasons)
         self.assertLessEqual(state.iterations, 3)
 
     async def test_default_three_and_eight_stop_targets(self):
@@ -692,7 +808,8 @@ class APITest(unittest.TestCase):
             api_paths = {path for path in schema["paths"] if path.startswith("/api/v1")}
             self.assertEqual(api_paths, {
                 "/api/v1/plans", "/api/v1/plans/{plan_id}", "/api/v1/plans/{plan_id}/revisions",
-                "/api/v1/places/search", "/api/v1/agent-runs/{run_id}/tool-calls", "/api/v1/health",
+                "/api/v1/places/search", "/api/v1/agent-runs/{run_id}/tool-calls",
+                "/api/v1/agent-runs/{run_id}/trace", "/api/v1/health",
             })
             self.assertEqual(
                 schema["paths"]["/api/v1/plans"]["post"]["responses"]["422"]["content"]
@@ -707,6 +824,34 @@ class APITest(unittest.TestCase):
                 })
                 self.assertEqual(invalid_count.status_code, 422)
                 self.assertIn("preferences.target_stop_count", invalid_count.json()["error"]["message"])
+
+    def test_agent_run_trace_endpoint_exposes_safe_trace(self):
+        run_id = uuid4()
+        record = AgentRunTraceResponse(
+            run_id=run_id,
+            status="succeeded",
+            trace=AgentRunTrace(
+                selector_status="fallback",
+                selector_fallback_reason="llm_invalid_response",
+                searches=[{
+                    "tool_name": "search_places", "query": "Ümraniye park",
+                    "candidate_count": 4, "eligible_candidate_count": 2, "status": "succeeded",
+                }],
+            ),
+            tool_calls=[],
+        )
+
+        class FakeStorage:
+            def run_trace(self, requested_run_id):
+                return record if requested_run_id == run_id else None
+
+        app.dependency_overrides[repository] = lambda: FakeStorage()
+        self.addCleanup(app.dependency_overrides.clear)
+        with TestClient(app) as http:
+            response = http.get(f"/api/v1/agent-runs/{run_id}/trace")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["trace"]["selector_fallback_reason"], "llm_invalid_response")
+        self.assertEqual(response.json()["trace"]["searches"][0]["candidate_count"], 4)
 
     def test_return_preferences_require_unambiguous_endpoints(self):
         from pydantic import ValidationError
@@ -764,4 +909,7 @@ class APITest(unittest.TestCase):
             self.assertTrue(calls)
             self.assertIn("find_alternatives", [call["tool_name"] for call in calls])
             self.assertEqual(set(calls[0]), {"tool_name", "status", "started_at", "duration_ms", "result_summary"})
+            trace = http.get(f"/api/v1/agent-runs/{revision['run_id']}/trace")
+            self.assertEqual(trace.status_code, 200, trace.text)
+            self.assertIn("selector_status", trace.json()["trace"])
             self.assertEqual(http.get(f"/api/v1/plans/{uuid4()}").json()["error"]["code"], "plan_not_found")

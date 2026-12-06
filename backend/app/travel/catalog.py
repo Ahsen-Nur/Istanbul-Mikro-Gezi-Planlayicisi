@@ -26,6 +26,13 @@ VISIT_ESTIMATES = {"park": 30, "museum": 60}
 Value = TypeVar("Value")
 
 
+def estimated_visit_minutes(category: str | None) -> int | None:
+    if category is None:
+        return None
+    normalized = category.casefold().rsplit("=", 1)[-1].replace("_", " ")
+    return VISIT_ESTIMATES.get(normalized)
+
+
 def _verified(
     adapter: TypeAdapter[Value], raw: object, source: str | None, verified_at: datetime | None
 ) -> Observation[Value]:
@@ -124,7 +131,7 @@ def place_details(
                     verified_at=record.verified_at, note=None,
                 )
     if details.category.value:
-        estimate = VISIT_ESTIMATES.get(details.category.value.casefold())
+        estimate = estimated_visit_minutes(details.category.value)
         if estimate is not None:
             details.visit_minutes = Observation[Minutes](
                 status="estimated", value=estimate, source="planner_category_default",
