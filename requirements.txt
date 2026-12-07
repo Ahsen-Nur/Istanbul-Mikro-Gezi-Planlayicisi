@@ -1,0 +1,9 @@
+# Depo kökünde çalıştırın: python -m pip install -r requirements.txt
+# Backend için önerilen Python sürümü 3.13.
+# Python bağımlılıkları backend/pyproject.toml dosyasından yüklenir.
+-e ./backend
+
+# Frontend: Node.js 22.12+ ve npm. Paket kurulumu: npm --prefix frontend ci
+# Veritabanı: Docker Desktop / Docker Compose ve compose.yaml içindeki PostgreSQL 17.
+# Uygulamayı başlatma: bash dev.sh
+# Sağlayıcı ayarları için .env.example ve README.md dosyalarına bakın.
