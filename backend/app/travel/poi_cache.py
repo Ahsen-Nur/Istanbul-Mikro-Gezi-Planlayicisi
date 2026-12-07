@@ -2,9 +2,9 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import tempfile
 import time
+from pathlib import Path
 
 from .contracts import PlaceCandidate
 from .geography import in_istanbul, normalize

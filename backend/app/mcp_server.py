@@ -1,7 +1,7 @@
 import asyncio
-from dataclasses import dataclass
 from collections.abc import AsyncIterator, Awaitable
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from typing import Annotated, TypeVar
 
 import httpx
@@ -20,8 +20,8 @@ from app.travel.contracts import (
     ItineraryCheck,
     ItineraryStop,
     Limit,
-    PlaceDetails,
     PlaceCandidate,
+    PlaceDetails,
     PlaceId,
     PlaceMatches,
     Preferences,
@@ -29,12 +29,18 @@ from app.travel.contracts import (
     Query,
     Route,
 )
+from app.travel.discovery import categories_for, discover, resolve_local_area
+from app.travel.geography import area_scale, same_region, within_scope
 from app.travel.heigit import BASE_URL, HeiGIT, ProviderError
-from app.travel.osm import NOMINATIM_LOOKUP_URL, OVERPASS_URL, OpenStreetMap, enriched_candidate
+from app.travel.osm import (
+    NOMINATIM_LOOKUP_URL,
+    OVERPASS_URL,
+    OpenStreetMap,
+    enriched_candidate,
+    is_visit_worthy,
+    matches_category_preference,
+)
 from app.travel.validation import validate
-from app.travel.discovery import discover, categories_for, resolve_local_area
-from app.travel.geography import in_istanbul, same_region, area_scale, within_scope
-from app.travel.osm import matches_category_preference, is_visit_worthy
 
 
 class MCPSettings(BaseSettings):

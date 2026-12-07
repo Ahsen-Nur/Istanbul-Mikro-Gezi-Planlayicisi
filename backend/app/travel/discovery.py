@@ -1,15 +1,22 @@
 """Bounded category POI discovery inside Istanbul's OSM administrative areas."""
 import asyncio
-from datetime import UTC, datetime
 import json
+from datetime import UTC, datetime
 
 import httpx
 from pydantic import ValidationError
 
-from .contracts import Coordinate, PlaceCandidate, Source
-from .geography import district_in, normalize, area_scale, area_radius, within_scope, in_istanbul
-from .heigit import ProviderError
 from . import poi_cache
+from .contracts import Coordinate, PlaceCandidate, Source
+from .geography import (
+    area_radius,
+    area_scale,
+    district_in,
+    in_istanbul,
+    normalize,
+    within_scope,
+)
+from .heigit import ProviderError
 
 CATEGORY_TAGS = {
     'cafe': [('amenity', 'cafe')],
@@ -117,7 +124,11 @@ async def discover(osm, query: str, area: str | None, near: Coordinate | None, h
                 elements = payload.get('elements', [])
                 if not isinstance(elements, list):
                     raise ValueError('elements_type')
-            from .osm import categories_from_tags, is_visit_worthy, matches_category_preference
+            from .osm import (
+                categories_from_tags,
+                is_visit_worthy,
+                matches_category_preference,
+            )
             candidates = []
             for element in elements:
                 if not isinstance(element, dict):

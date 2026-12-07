@@ -5,8 +5,6 @@ from typing import Annotated, Literal
 import httpx
 from pydantic import BaseModel, Field, ValidationError
 
-from .geography import in_istanbul
-
 from .contracts import (
     Coordinate,
     LineString,
@@ -16,6 +14,7 @@ from .contracts import (
     Seconds,
     Source,
 )
+from .geography import in_istanbul
 
 BASE_URL = "https://api.heigit.org"
 ATTRIBUTION = "© openrouteservice.org by HeiGIT | Map data © OpenStreetMap contributors"

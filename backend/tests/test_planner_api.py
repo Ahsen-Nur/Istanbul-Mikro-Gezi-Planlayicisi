@@ -11,10 +11,10 @@ from fastapi.testclient import TestClient
 from app.main import app, get_planner, llm_error, repository
 from app.planner import Planner, _safe_trace_text
 from app.planning_contracts import (
-    BudgetRejectionTrace,
     AgentRunTrace,
     AgentRunTraceResponse,
     AgentToolDecision,
+    BudgetRejectionTrace,
     Intent,
     PlanRequest,
 )

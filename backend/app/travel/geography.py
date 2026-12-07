@@ -2,11 +2,15 @@
 import re
 import unicodedata
 
-DISTRICTS = ('Adalar Arnavutköy Ataşehir Avcılar Bağcılar Bahçelievler Bakırköy Başakşehir '
-             'Bayrampaşa Beşiktaş Beykoz Beylikdüzü Beyoğlu Büyükçekmece Çatalca Çekmeköy '
-             'Esenler Esenyurt Eyüpsultan Fatih Gaziosmanpaşa Güngören Kadıköy Kağıthane '
-             'Kartal Küçükçekmece Maltepe Pendik Sancaktepe Sarıyer Silivri Sultanbeyli '
-             'Sultangazi Şile Şişli Tuzla Ümraniye Üsküdar Zeytinburnu').split()
+DISTRICTS = [
+    'Adalar', 'Arnavutköy', 'Ataşehir', 'Avcılar', 'Bağcılar', 'Bahçelievler',
+    'Bakırköy', 'Başakşehir', 'Bayrampaşa', 'Beşiktaş', 'Beykoz', 'Beylikdüzü',
+    'Beyoğlu', 'Büyükçekmece', 'Çatalca', 'Çekmeköy', 'Esenler', 'Esenyurt',
+    'Eyüpsultan', 'Fatih', 'Gaziosmanpaşa', 'Güngören', 'Kadıköy', 'Kağıthane',
+    'Kartal', 'Küçükçekmece', 'Maltepe', 'Pendik', 'Sancaktepe', 'Sarıyer',
+    'Silivri', 'Sultanbeyli', 'Sultangazi', 'Şile', 'Şişli', 'Tuzla',
+    'Ümraniye', 'Üsküdar', 'Zeytinburnu',
+]
 
 
 def normalize(value: str) -> str:
@@ -59,7 +63,7 @@ def area_radius(area: str, anchor=None) -> int:
 
 
 def distance_m(first, second) -> float:
-    from math import radians, sin, cos, asin, sqrt
+    from math import asin, cos, radians, sin, sqrt
     a, b = radians(first.latitude), radians(second.latitude)
     value = sin((b-a)/2)**2 + cos(a)*cos(b)*sin(radians(second.longitude-first.longitude)/2)**2
     return 6371000*2*asin(sqrt(min(1, value)))

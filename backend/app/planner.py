@@ -14,13 +14,13 @@ from pydantic import BaseModel, ValidationError
 
 from .mcp_client import mcp_session
 from .planning_contracts import (
+    AgentAlternativeArguments,
     AgentDecisionTrace,
     AgentRunTrace,
-    AgentAlternativeArguments,
-    BudgetRejectionTrace,
-    CandidateSelectionTrace,
     AgentSearchArguments,
     AgentToolDecision,
+    BudgetRejectionTrace,
+    CandidateSelectionTrace,
     Intent,
     PlanRequest,
     PlanResult,
@@ -37,17 +37,26 @@ from .travel.contracts import (
     Coordinate,
     ItineraryCheck,
     ItineraryStop,
-    PlaceCandidate,
     Observation,
+    PlaceCandidate,
     PlaceDetails,
     PlaceMatches,
     Profile,
     Route,
 )
-from .travel.validation import ISTANBUL
-from .travel.geography import normalize, in_istanbul, same_region, district_in, districts_in, area_scale, area_radius, within_scope
 from .travel.discovery import categories_for
+from .travel.geography import (
+    area_radius,
+    area_scale,
+    district_in,
+    districts_in,
+    in_istanbul,
+    normalize,
+    same_region,
+    within_scope,
+)
 from .travel.osm import is_visit_worthy, matches_category_preference
+from .travel.validation import ISTANBUL
 
 MAX_ATTEMPTS = 3
 MAX_TOOL_CALLS = 50
@@ -611,9 +620,9 @@ class Planner:
         if preferences.required_categories:
             preferences.required_categories = categories_for(" ".join(preferences.required_categories)) or preferences.required_categories
 
-        for field in ('search_area', 'start_location', 'end_location'):
-            if len(districts_in(getattr(preferences, field) or '')) > 1:
-                return PlanResult(kind="clarification", clarification_field=field, message="Birden fazla ilçe belirtildi. Bu konum için hangi ilçeyi kullanmalıyım?"), state
+        for location_field in ('search_area', 'start_location', 'end_location'):
+            if len(districts_in(getattr(preferences, location_field) or '')) > 1:
+                return PlanResult(kind="clarification", clarification_field=location_field, message="Birden fazla ilçe belirtildi. Bu konum için hangi ilçeyi kullanmalıyım?"), state
 
         try:
             async with asyncio.timeout(90), planning_tools(state) as tools:

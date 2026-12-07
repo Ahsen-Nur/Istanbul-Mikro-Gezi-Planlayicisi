@@ -7,7 +7,10 @@ import httpx
 
 from app.planning_contracts import PlanRequest
 from app.planning_llm import (
-    ChatInterpreter, LLMError, LLMSettings, _safe_provider_error_metadata,
+    ChatInterpreter,
+    LLMError,
+    LLMSettings,
+    _safe_provider_error_metadata,
 )
 
 
@@ -38,13 +41,17 @@ class ProviderConnectionTest(unittest.IsolatedAsyncioTestCase):
         def factory(**kwargs):
             return original_client(transport=httpx.MockTransport(handler),**kwargs)
         model=ChatInterpreter(LLMSettings(llm_api_key='unit-test',llm_base_url='https://model.example/v1'))
-        with patch('app.planning_llm.httpx.AsyncClient',factory),self.assertLogs('app.planning_llm',level='WARNING') as logs:
-            with self.assertRaises(LLMError) as raised:
-                await model.interpret(PlanRequest(message='Kafeleri listele.'),None,None)
+        with (
+            patch('app.planning_llm.httpx.AsyncClient', factory),
+            self.assertLogs('app.planning_llm', level='WARNING') as logs,
+            self.assertRaises(LLMError) as raised,
+        ):
+            await model.interpret(PlanRequest(message='Kafeleri listele.'), None, None)
         self.assertEqual(raised.exception.code,'llm_unavailable')
         self.assertEqual(count,2)
         text=' '.join(logs.output)
-        self.assertIn('provider_code=503',text);self.assertIn('provider_status=UNAVAILABLE',text)
+        self.assertIn('provider_code=503',text)
+        self.assertIn('provider_status=UNAVAILABLE',text)
         for private in ['PRIVATE_MESSAGE','PRIVATE_KEY','unit-test']:
             self.assertNotIn(private,text)
             self.assertNotIn(private,str(raised.exception))

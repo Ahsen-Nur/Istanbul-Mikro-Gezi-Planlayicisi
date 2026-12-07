@@ -1,16 +1,16 @@
 """Controlled providers and model; real MCP stdio for stage 09 regressions."""
-import json
 import re
 import sys
 import unittest
 from contextlib import asynccontextmanager
 from pathlib import Path
-from urllib.parse import parse_qs
 from unittest.mock import patch
+from urllib.parse import parse_qs
 
 import httpx
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+
 from app.mcp_server import create_server
 from app.planner import Planner, listing_count
 from app.planning_contracts import AgentToolDecision, Intent, PlanRequest
@@ -113,7 +113,8 @@ class Stage09Test(unittest.IsolatedAsyncioTestCase):
         for message in ["Bahçelievler'de sosyal tesis öner.","İstanbul'da hastane öner.","Fatih'te eczane öner."]:
             with patch('app.planner.mcp_session',side_effect=AssertionError('No tools allowed')):
                 result,state=await Planner(Model()).run(PlanRequest(message=message))
-            self.assertEqual(result.kind,'answer');self.assertFalse(state.calls)
+            self.assertEqual(result.kind,'answer')
+            self.assertFalse(state.calls)
             self.assertIn('desteklemiyor',result.message)
 
     async def test_library_route_filters_unrequested_parks(self):
@@ -150,6 +151,7 @@ class Stage11VenueMetadataTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_heigit_poi_partial_tags_are_enriched_and_unverified_fees_are_not_fabricated(self):
         from datetime import UTC, datetime
+
         from app.travel.catalog import place_details
         from app.travel.contracts import Coordinate, PlaceCandidate, Source
         from app.travel.heigit import BASE_URL, HeiGIT

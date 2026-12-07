@@ -7,11 +7,11 @@ import httpx
 
 from app.planner import Planner, _normalized_name, _same_place
 from app.planning_contracts import AgentToolDecision, Intent, PlanRequest
-from app.travel.contracts import Coordinate, PlaceCandidate, Source
-from app.travel.geography import in_istanbul, same_region
-from app.travel.discovery import discover
-from app.travel.osm import OpenStreetMap, is_visit_worthy
 from app.travel.catalog import place_details
+from app.travel.contracts import Coordinate, PlaceCandidate, Source
+from app.travel.discovery import discover
+from app.travel.geography import in_istanbul, same_region
+from app.travel.osm import OpenStreetMap, is_visit_worthy
 from test_mcp_tools import client
 
 
@@ -28,9 +28,12 @@ class GeographyRegressionTest(unittest.TestCase):
             self.assertEqual(_normalized_name(first), _normalized_name(second))
 
     def test_same_name_wrong_province_is_rejected(self):
-        good=candidate(); bad=good.model_copy(update={'region':'Kocaeli','district':'İzmit'})
-        self.assertTrue(in_istanbul(good)); self.assertFalse(in_istanbul(bad))
-        self.assertTrue(same_region(good,'kadikoy')); self.assertFalse(same_region(bad,'Kadıköy'))
+        good=candidate()
+        bad=good.model_copy(update={'region':'Kocaeli','district':'İzmit'})
+        self.assertTrue(in_istanbul(good))
+        self.assertFalse(in_istanbul(bad))
+        self.assertTrue(same_region(good,'kadikoy'))
+        self.assertFalse(same_region(bad,'Kadıköy'))
 
     def test_nearby_wrong_district_and_unknown_context_are_rejected(self):
         self.assertFalse(same_region(candidate().model_copy(update={'district':'Üsküdar'}),'Kadıköy'))
@@ -47,9 +50,11 @@ class GeographyRegressionTest(unittest.TestCase):
         result=place_details(candidate('Kafe',categories=['cafe']),None)
         for name in ['wifi','power_outlets','laptop_friendly','opening_hours','admission_fee','wheelchair_accessible']:
             value=getattr(result,name)
-            self.assertEqual(value.status,'unknown'); self.assertIsNone(value.value)
+            self.assertEqual(value.status,'unknown')
+            self.assertIsNone(value.value)
         result=place_details(candidate(),None,osm_tags={'internet_access':'wlan','socket':'yes'})
-        self.assertTrue(result.wifi.value); self.assertTrue(result.power_outlets.value)
+        self.assertTrue(result.wifi.value)
+        self.assertTrue(result.power_outlets.value)
         self.assertIsNone(result.laptop_friendly.value)
 
 
@@ -59,7 +64,9 @@ class DiscoveryRegressionTest(unittest.IsolatedAsyncioTestCase):
         def handler(request):
             from urllib.parse import parse_qs
             q=parse_qs(request.content.decode())['data'][0]
-            self.assertIn('TR-34',q); self.assertIn('Kartal',q); self.assertIn('amenity',q)
+            self.assertIn('TR-34',q)
+            self.assertIn('Kartal',q)
+            self.assertIn('amenity',q)
             self.assertNotIn('Authorization',request.headers)
             calls.append(q)
             node={'type':'node','id':1,'lat':40.9,'lon':29.2,'tags':{'name':'Gerçek Kaynak Kafesi','amenity':'cafe'}}
@@ -68,14 +75,17 @@ class DiscoveryRegressionTest(unittest.IsolatedAsyncioTestCase):
             osm=OpenStreetMap(http)
             first,status=await discover(osm,'Kartal kafe','Kartal',None)
             second,_=await discover(osm,'Kartal kafeler','Kartal',None)
-        self.assertEqual(status,'available'); self.assertEqual(len(first),1)
-        self.assertEqual(first,second); self.assertEqual(len(calls),1)
+        self.assertEqual(status,'available')
+        self.assertEqual(len(first),1)
+        self.assertEqual(first,second)
+        self.assertEqual(len(calls),1)
         self.assertEqual(first[0].district,'Kartal')
 
     async def test_failed_discovery_never_fabricates_places(self):
         async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request:httpx.Response(503))) as http:
             result,status=await discover(OpenStreetMap(http),'Fatih kafe','Fatih',None)
-        self.assertEqual(result,[]); self.assertEqual(status,'unavailable')
+        self.assertEqual(result,[])
+        self.assertEqual(status,'unavailable')
 
 
 class DynamicDecisionRegressionTest(unittest.IsolatedAsyncioTestCase):
@@ -141,11 +151,14 @@ class HeiGITPOIFallbackTest(unittest.IsolatedAsyncioTestCase):
             props={'region':'İstanbul','county':'Fatih'} if request.url.params['point.lon']=='28.95' else {'region':'Kocaeli','county':'İzmit'}
             return httpx.Response(200,json={'features':[{'properties':props}]})
         async with httpx.AsyncClient(base_url='https://api.heigit.org',transport=httpx.MockTransport(handler)) as http:
-            osm=OpenStreetMap(http); heigit=HeiGIT(http,'test-only')
+            osm=OpenStreetMap(http)
+            heigit=HeiGIT(http,'test-only')
             first,status=await discover(osm,'Fatih kafe','Fatih',Coordinate(longitude=28.95,latitude=41.02),heigit)
             second,_=await discover(osm,'Fatih kafeler','Fatih',None,heigit)
-        self.assertEqual(status,'available'); self.assertEqual([c.name for c in first],['Kaynaklı Kafe'])
-        self.assertEqual(first,second); self.assertEqual(calls.count('/openpoiservice/v0/pois'),1)
+        self.assertEqual(status,'available')
+        self.assertEqual([c.name for c in first],['Kaynaklı Kafe'])
+        self.assertEqual(first,second)
+        self.assertEqual(calls.count('/openpoiservice/v0/pois'),1)
         self.assertEqual(first[0].district,'Fatih')
         self.assertEqual(osm._cache[first[0].place_id]['amenity'],'cafe')
 
@@ -179,8 +192,9 @@ class POICacheRegressionTest(unittest.TestCase):
         import os
         from pathlib import Path
         from tempfile import TemporaryDirectory
-        from app.travel import poi_cache
         from types import SimpleNamespace
+
+        from app.travel import poi_cache
         with TemporaryDirectory() as folder:
             osm = SimpleNamespace(persistent_poi_cache=True, nominatim_cache_path=Path(folder)/'cache.sqlite', url='https://overpass-api.de/api/interpreter', _cache={})
             item = candidate('Kaynaklı kafe', categories=['cafe'])
@@ -188,7 +202,8 @@ class POICacheRegressionTest(unittest.TestCase):
             osm._cache[item.place_id] = {'name': item.name, 'amenity': 'cafe'}
             poi_cache.write(osm,key,[item])
             found,status = poi_cache.read(osm,key)
-            self.assertEqual(found,[item]); self.assertEqual(status,'available')
+            self.assertEqual(found,[item])
+            self.assertEqual(status,'available')
             self.assertEqual(poi_cache.cache_path(osm,key).stat().st_mode & 0o777,0o600)
             os.utime(poi_cache.cache_path(osm,key),(0,0))
             self.assertIsNone(poi_cache.read(osm,key))
@@ -204,17 +219,21 @@ class EmptyDiscoveryFallbackTest(unittest.IsolatedAsyncioTestCase):
         async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request:httpx.Response(200,json={'elements':[]}))) as http:
             with patch('app.travel.discovery._heigit_discover',new=AsyncMock(return_value=([item],'available'))) as fallback:
                 found,status=await discover(OpenStreetMap(http),'Kadıköy kafe','Kadıköy',None,object())
-        self.assertEqual(found,[item]);self.assertEqual(status,'available');fallback.assert_awaited_once()
+        self.assertEqual(found,[item])
+        self.assertEqual(status,'available')
+        fallback.assert_awaited_once()
 
 
 class AmbiguousDistrictRegressionTest(unittest.IsolatedAsyncioTestCase):
     async def test_suffixes_work_and_multiple_districts_require_clarification(self):
         from unittest.mock import AsyncMock
+
         from app.travel.geography import district_in
         self.assertEqual(district_in('kadikoyde kafeler'),'Kadıköy')
         self.assertEqual(district_in('uskudardan'),'Üsküdar')
         self.assertIsNone(district_in('Kadıköy veya Üsküdar'))
-        model=AsyncMock();model.interpret.return_value=Intent(action='plan',queries=['park'],preferences={'search_area':'Kadıköy veya Üsküdar'})
+        model=AsyncMock()
+        model.interpret.return_value=Intent(action='plan',queries=['park'],preferences={'search_area':'Kadıköy veya Üsküdar'})
         with patch('app.planner.mcp_session',side_effect=AssertionError('Ambiguous request must not start MCP')):
             result,_=await Planner(model).run(PlanRequest(message='Bir gezi'))
         self.assertEqual(result.kind,'clarification')
