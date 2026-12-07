@@ -127,6 +127,101 @@ class Stage09Test(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all('park' not in s.query for s in state.trace.searches))
 
 
+class Stage11VenueMetadataTest(unittest.IsolatedAsyncioTestCase):
+    def test_extended_opening_hours_parses_real_museum_and_cafe_rules(self):
+        from app.travel.osm import parse_opening_hours
+        # Museum closed on Monday + quoted comment + trailing semicolon
+        museum = parse_opening_hours('Tu-Su 09:00-18:00; Mo off;')
+        self.assertIsNotNone(museum)
+        self.assertEqual([w.weekday for w in museum], [1, 2, 3, 4, 5, 6])
+        # Override rule (Friday late closing) + single-digit hour + en-dash
+        override = parse_opening_hours('Mo-Su 9:00–19:00; Fr 10:00-22:00 "Cuma"')
+        self.assertIsNotNone(override)
+        friday = [w for w in override if w.weekday == 4]
+        self.assertEqual((friday[0].opens.hour, friday[0].closes.hour), (10, 22))
+        # Comma-separated weekday blocks
+        cafe = parse_opening_hours('Mo-Fr 08:00-22:00, Sa,Su 09:30-23:00')
+        self.assertIsNotNone(cafe)
+        self.assertEqual(len(cafe), 7)
+        # Holiday/astronomical/seasonal rules remain None for strict validation safety
+        self.assertIsNone(parse_opening_hours('Mo-Fr 09:00-17:00; PH off'))
+        self.assertIsNone(parse_opening_hours('sunrise-sunset'))
+        self.assertIsNone(parse_opening_hours('May-Sep 09:00-19:00'))
+
+    async def test_heigit_poi_partial_tags_are_enriched_and_unverified_fees_are_not_fabricated(self):
+        from datetime import UTC, datetime
+        from app.travel.catalog import place_details
+        from app.travel.contracts import Coordinate, PlaceCandidate, Source
+        from app.travel.heigit import BASE_URL, HeiGIT
+        from app.travel.osm import OpenStreetMap, enriched_candidate
+
+        def handler(req: httpx.Request) -> httpx.Response:
+            if req.url.host == 'overpass-api.de':
+                return httpx.Response(200, json={'elements': [{
+                    'type': 'node', 'id': 8801,
+                    'tags': {
+                        'name': 'Zengin Kafe', 'amenity': 'cafe',
+                        'opening_hours': 'Mo-Fr 08:00-22:00, Sa-Su 09:00-23:00',
+                        'internet_access': 'wlan;wired', 'internet_access:fee': 'no',
+                        'socket:schuko': '6', 'laptop': 'yes', 'wheelchair': 'limited',
+                    },
+                }, {
+                    'type': 'way', 'id': 8802,
+                    'tags': {
+                        'name': 'Zengin Müze', 'tourism': 'museum',
+                        'opening_hours': 'Tu-Su 09:00-17:00; Mo off',
+                        'fee': 'yes', 'wheelchair': 'designated',
+                    },
+                }]})
+            if req.url.path == '/pelias/v1/search':
+                return httpx.Response(200, json={'features': [{
+                    'geometry': {'type': 'Point', 'coordinates': [28.97, 41.01]},
+                    'properties': {
+                        'gid': 'openstreetmap:venue:node/8803', 'name': 'Addendum Kafe',
+                        'region': 'İstanbul', 'county': 'Fatih', 'category': ['cafe'],
+                        'addendum': {'osm': {'wifi': 'free', 'opening_hours': '24/7'}},
+                    },
+                }]})
+            raise AssertionError(f'Unexpected request: {req.url}')
+
+        src = Source(provider='heigit-poi', url='https://www.openstreetmap.org/node/8801',
+                     attribution='© OSM', dataset='openstreetmap', retrieved_at=datetime.now(UTC))
+        cafe = PlaceCandidate(place_id='openstreetmap:venue:node/8801', name='Zengin Kafe',
+                              coordinate=Coordinate(longitude=28.98, latitude=41.02),
+                              categories=['amenity=cafe', 'cafe'], region='İstanbul', district='Fatih', source=src)
+        museum = PlaceCandidate(place_id='openstreetmap:venue:way/8802', name='Zengin Müze',
+                                coordinate=Coordinate(longitude=28.98, latitude=41.01),
+                                categories=['tourism=museum', 'museum'], region='İstanbul', district='Fatih',
+                                source=src.model_copy(update={'url': 'https://www.openstreetmap.org/way/8802'}))
+
+        async with httpx.AsyncClient(base_url=BASE_URL, transport=httpx.MockTransport(handler)) as http:
+            osm = OpenStreetMap(http)
+            # Simulate partial HeiGIT POI tags seeded during discovery:
+            osm.seed_partial_tags(cafe.place_id, {'name': 'Zengin Kafe', 'amenity': 'cafe'})
+            osm.seed_partial_tags(museum.place_id, {'name': 'Zengin Müze', 'tourism': 'museum'})
+            tags, status = await osm.tags_for([cafe, museum])
+            self.assertEqual(status, 'available')
+            enriched_cafe = enriched_candidate(cafe, tags[cafe.place_id], osm_metadata_status=status)
+            self.assertEqual(enriched_cafe.facts.opening_hours.status, 'known')
+            self.assertEqual(enriched_cafe.facts.wifi.value, True)
+            self.assertEqual(enriched_cafe.facts.power_outlets.value, True)
+            self.assertEqual(enriched_cafe.facts.laptop_friendly.value, True)
+            self.assertEqual(enriched_cafe.facts.wheelchair_accessible.status, 'unknown')
+            self.assertIn('sınırlı', enriched_cafe.facts.wheelchair_accessible.note)
+
+            museum_details = place_details(museum, None, osm_tags=tags[museum.place_id], osm_metadata_status=status)
+            self.assertEqual(museum_details.opening_hours.status, 'known')
+            self.assertEqual(len(museum_details.opening_hours.value), 6)
+            self.assertEqual(museum_details.admission_fee.status, 'unknown')
+            self.assertIsNone(museum_details.admission_fee.value)
+            self.assertIn('ücretli', museum_details.admission_fee.note)
+            self.assertEqual(museum_details.wheelchair_accessible.value, True)
+
+            heigit = HeiGIT(http, 'test-only')
+            pelias_items = await heigit.search('Addendum Kafe', limit=1)
+            self.assertEqual(heigit.addendum_tags[pelias_items[0].place_id]['wifi'], 'free')
+
+
 if __name__=='__main__':
     if len(sys.argv)>1 and sys.argv[1]=='serve':
         create_server(api_key='test-only',transport=httpx.MockTransport(gateway(int(sys.argv[2])))).run(transport='stdio')

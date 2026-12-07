@@ -18,6 +18,22 @@ export interface Preferences {
   wheelchair_required?: boolean
 }
 
+export interface OpeningWindowItem {
+  weekday: number
+  opens: string
+  closes: string
+  full_day?: boolean
+}
+
+export interface VenueFacts {
+  opening_hours: Observation<OpeningWindowItem[]>
+  admission_fee: Observation<{ amount: string; currency: string }>
+  wheelchair_accessible: Observation<boolean>
+  wifi?: Observation<boolean>
+  power_outlets?: Observation<boolean>
+  laptop_friendly?: Observation<boolean>
+}
+
 export interface Candidate {
   place_id: string
   name: string
@@ -25,6 +41,7 @@ export interface Candidate {
   coordinate: { latitude: number; longitude: number }
   categories: string[]
   source: { attribution: string; url: string; dataset: string | null }
+  facts?: VenueFacts | null
 }
 
 export interface Observation<T> {

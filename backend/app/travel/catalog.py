@@ -15,8 +15,15 @@ from .contracts import (
     OpeningWindow,
     PlaceCandidate,
     PlaceDetails,
+    VenueFacts,
 )
-from .osm import fetched_at, object_url, osm_observations
+from .osm import (
+    extract_feature_observations,
+    fee_note_from_tags,
+    fetched_at,
+    object_url,
+    osm_observations,
+)
 
 Hours = TypeAdapter(list[OpeningWindow])
 Fee = TypeAdapter(AdmissionFee)
@@ -50,6 +57,79 @@ def _verified(
     return Observation[Value]()
 
 
+def build_venue_facts(
+    candidate: PlaceCandidate,
+    osm_tags: dict[str, str] | None = None,
+    osm_metadata_status: str = "not_requested",
+    retrieved_at: datetime | None = None,
+) -> VenueFacts:
+    _, osm_hours, osm_fee = osm_observations(osm_tags)
+    osm_source = object_url(candidate.place_id) or candidate.source.url
+    verified_time = retrieved_at or fetched_at()
+    facts = VenueFacts()
+
+    if osm_source and osm_hours:
+        facts.opening_hours = Observation[list[OpeningWindow]](
+            status="known", value=osm_hours, source=osm_source,
+            verified_at=verified_time, note=None,
+        )
+    elif osm_tags and osm_tags.get("opening_hours"):
+        raw_expr = osm_tags["opening_hours"].strip()
+        closed_only = raw_expr.casefold() in {"off", "closed", "mo-su off", "mo-su closed"}
+        facts.opening_hours = Observation[list[OpeningWindow]](
+            status="unknown",
+            source=osm_source,
+            verified_at=verified_time,
+            note=(
+                "Kaynakta mekânın kapalı olduğu belirtiliyor."
+                if closed_only
+                else f"Kaynak çalışma saati: {raw_expr[:80]} (tatil/mevsim koşulu otomatik doğrulanmadı)."
+            ),
+        )
+    elif osm_metadata_status == "unavailable":
+        facts.opening_hours.note = "OpenStreetMap çalışma saati verisine şu anda ulaşılamadı."
+    elif osm_metadata_status == "available":
+        facts.opening_hours.note = "OpenStreetMap kaydında çalışma saati bulunmuyor."
+
+    if osm_source and osm_fee:
+        facts.admission_fee = Observation[AdmissionFee](
+            status="known",
+            value=AdmissionFee(amount=Decimal(osm_fee[0]), currency=osm_fee[1]),
+            source=osm_source, verified_at=verified_time, note=None,
+        )
+    else:
+        fee_hint = fee_note_from_tags(osm_tags)
+        if osm_source and fee_hint:
+            facts.admission_fee = Observation[AdmissionFee](
+                status="unknown", value=None, source=osm_source,
+                verified_at=verified_time, note=fee_hint,
+            )
+        elif osm_metadata_status == "unavailable":
+            facts.admission_fee.note = "OpenStreetMap giriş ücreti verisine şu anda ulaşılamadı."
+        elif osm_metadata_status == "available":
+            facts.admission_fee.note = "OpenStreetMap kaydında doğrulanabilir giriş ücreti bulunmuyor."
+
+    if osm_source and osm_tags:
+        for attribute, (bool_val, note) in extract_feature_observations(osm_tags).items():
+            if bool_val is not None:
+                setattr(
+                    facts, attribute,
+                    Observation[bool](
+                        status="known", value=bool_val, source=osm_source,
+                        verified_at=verified_time, note=note,
+                    ),
+                )
+            elif note:
+                setattr(
+                    facts, attribute,
+                    Observation[bool](
+                        status="unknown", value=None, source=osm_source,
+                        verified_at=verified_time, note=note,
+                    ),
+                )
+    return facts
+
+
 def place_details(
     candidate: PlaceCandidate,
     engine: Engine | None,
@@ -64,7 +144,7 @@ def place_details(
             source=candidate.source.url, note="Pelias tarafından bildirilen kategori.",
         )
 
-    osm_category, osm_hours, osm_fee = osm_observations(osm_tags)
+    osm_category, _, _ = osm_observations(osm_tags)
     osm_source = object_url(candidate.place_id)
     retrieved_at = fetched_at()
     if osm_source and osm_category:
@@ -73,41 +153,17 @@ def place_details(
             verified_at=retrieved_at, note=None,
         )
 
+    facts = build_venue_facts(
+        candidate, osm_tags=osm_tags,
+        osm_metadata_status=osm_metadata_status, retrieved_at=retrieved_at,
+    )
     details = PlaceDetails(
         place=candidate, category=category, visit_minutes=Observation(),
-        opening_hours=Observation(), admission_fee=Observation(), wheelchair_accessible=Observation(),
+        opening_hours=facts.opening_hours, admission_fee=facts.admission_fee,
+        wheelchair_accessible=facts.wheelchair_accessible,
+        wifi=facts.wifi, power_outlets=facts.power_outlets,
+        laptop_friendly=facts.laptop_friendly,
     )
-    if osm_source and osm_hours:
-        details.opening_hours = Observation[list[OpeningWindow]](
-            status="known", value=osm_hours, source=osm_source,
-            verified_at=retrieved_at, note=None,
-        )
-    elif osm_tags and osm_tags.get("opening_hours"):
-        details.opening_hours.note = (
-            "OpenStreetMap çalışma saati verisi desteklenen biçimde çözümlenemedi."
-        )
-    elif osm_metadata_status == "unavailable":
-        details.opening_hours.note = "OpenStreetMap çalışma saati verisine şu anda ulaşılamadı."
-    elif osm_metadata_status == "available":
-        details.opening_hours.note = "OpenStreetMap kaydında çalışma saati bulunmuyor."
-
-    if osm_source and osm_fee:
-        details.admission_fee = Observation[AdmissionFee](
-            status="known",
-            value=AdmissionFee(amount=Decimal(osm_fee[0]), currency=osm_fee[1]),
-            source=osm_source, verified_at=retrieved_at, note=None,
-        )
-    elif osm_metadata_status == "unavailable":
-        details.admission_fee.note = "OpenStreetMap giriş ücreti verisine şu anda ulaşılamadı."
-    elif osm_metadata_status == "available":
-        details.admission_fee.note = "OpenStreetMap kaydında doğrulanabilir giriş ücreti bulunmuyor."
-
-    if osm_source and osm_tags:
-        for attribute, tag in [("wifi", "internet_access"), ("power_outlets", "socket"), ("laptop_friendly", "laptop_friendly"), ("wheelchair_accessible", "wheelchair")]:
-            raw = osm_tags.get(tag)
-            value = True if raw in {"yes", "wlan"} else False if raw == "no" else None
-            if value is not None:
-                setattr(details, attribute, Observation[bool](status="known", value=value, source=osm_source, verified_at=retrieved_at, note="OSM kaynağı bildirimi; yerinde doğrulama değildir."))
     if engine is not None:
         with Session(engine) as session:
             record = session.scalar(select(Place).where(

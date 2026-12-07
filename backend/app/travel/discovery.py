@@ -147,13 +147,15 @@ async def discover(osm, query: str, area: str | None, near: Coordinate | None, h
                     continue
                 if any(c.place_id == place_id or (normalize(c.name) == normalize(candidate.name) and abs(c.coordinate.latitude-coord.latitude)+abs(c.coordinate.longitude-coord.longitude)<0.0003) for c in candidates):
                     continue
-                osm._cache[place_id] = tags
+                if hasattr(osm, 'store_full_tags'):
+                    osm.store_full_tags(place_id, tags)
+                else:
+                    osm._cache[place_id] = tags
                 candidates.append(candidate)
             osm._poi_cache[key] = candidates
         except (httpx.HTTPError, TimeoutError, ValueError, TypeError, KeyError, ValidationError):
             osm._poi_cache[key] = None
             osm._poi_unavailable = True
-            osm._overpass_unavailable = True
             await asyncio.to_thread(poi_cache.mark_unavailable, osm)
     result = osm._poi_cache[key]
     if result is None or (not result and heigit is not None):
@@ -172,7 +174,11 @@ POI_CATEGORY_IDS = {
 
 def _poi_tags(properties):
     """Map the provider's category evidence, not the requested category, to OSM tags."""
-    tags = {k: v for k, v in properties.get('osm_tags', {}).items() if isinstance(k, str) and isinstance(v, str)}
+    tags = {
+        k: str(v).strip()
+        for k, v in properties.get('osm_tags', {}).items()
+        if isinstance(k, str) and isinstance(v, (str, int, float)) and not isinstance(v, bool) and str(v).strip()
+    }
     mapping = {
         'cafe': ('amenity', 'cafe'), 'library': ('amenity', 'library'),
         'park': ('leisure', 'park'), 'garden': ('leisure', 'garden'),
@@ -276,7 +282,10 @@ async def _heigit_discover(osm, heigit, district, kinds, near, radius=2000, area
                     continue
                 if any(c.place_id == place_id or (normalize(c.name) == normalize(candidate.name) and abs(c.coordinate.latitude-coordinate.latitude)+abs(c.coordinate.longitude-coordinate.longitude)<0.0003) for c in candidates):
                     continue
-                osm._cache[place_id] = tags
+                if hasattr(osm, 'seed_partial_tags'):
+                    osm.seed_partial_tags(place_id, tags)
+                else:
+                    osm._cache[place_id] = tags
                 candidates.append(candidate)
     except (ProviderError, httpx.HTTPError, TimeoutError, ValueError, TypeError, KeyError, ValidationError):
         complete = False

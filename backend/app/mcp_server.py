@@ -67,11 +67,21 @@ def create_server(
 ) -> FastMCP:
     discovered_candidates: dict[str, list[PlaceCandidate]] = {}
 
+    def _identity(candidate: PlaceCandidate) -> PlaceCandidate:
+        return candidate.model_copy(update={"facts": None})
+
+    def _seed_addendum(providers: ProviderContext, items: list[PlaceCandidate]) -> None:
+        for item in items:
+            extra = providers.heigit.addendum_tags.get(item.place_id)
+            if extra:
+                providers.osm.seed_partial_tags(item.place_id, extra)
+
     def remember_candidates(candidates: list[PlaceCandidate]) -> None:
         for candidate in candidates:
+            base = _identity(candidate)
             versions = discovered_candidates.setdefault(candidate.place_id, [])
-            if candidate not in versions:
-                versions.append(candidate)
+            if base not in versions:
+                versions.append(base)
 
     @asynccontextmanager
     async def lifespan(_: FastMCP) -> AsyncIterator[ProviderContext]:
@@ -101,13 +111,18 @@ def create_server(
             enriched = candidates[:limit]
             if metadata_status == "unavailable":
                 fallback = await provider_call(providers.heigit.search(query, limit=10, venues_only=True, near=near))
-                tags, _ = await providers.osm.tags_for(fallback)
-                enriched = [enriched_candidate(item, tags.get(item.place_id)) for item in fallback]
+                _seed_addendum(providers, fallback)
+                tags, fb_status = await providers.osm.tags_for(fallback)
+                enriched = [enriched_candidate(item, tags.get(item.place_id), osm_metadata_status=fb_status) for item in fallback]
                 enriched = [item for item in enriched if (not search_area or same_region(item, search_area)) and is_visit_worthy(item) and matches_category_preference(categories_for(query), item.categories)][:limit]
+            elif enriched:
+                tags, tag_status = await providers.osm.tags_for(enriched)
+                enriched = [enriched_candidate(item, tags.get(item.place_id), osm_metadata_status=tag_status) for item in enriched]
         else:
             candidates = await provider_call(providers.heigit.search(query, limit=limit, venues_only=True, near=near))
+            _seed_addendum(providers, candidates)
             tags, metadata_status = await providers.osm.tags_for(candidates)
-            enriched = [enriched_candidate(item, tags.get(item.place_id)) for item in candidates]
+            enriched = [enriched_candidate(item, tags.get(item.place_id), osm_metadata_status=metadata_status) for item in candidates]
             if search_area:
                 enriched = [item for item in enriched if same_region(item, search_area)]
         if search_area and area_scale(search_area) == 'local':
@@ -155,16 +170,17 @@ def create_server(
             candidates = await provider_call(
                 providers.heigit.search(lookup_query, limit=10, venues_only=True, near=near)
             )
+            _seed_addendum(providers, candidates)
             candidate = next((item for item in candidates if item.place_id == place_id), None)
             if candidate is None:
                 raise ToolError("place_not_found: Mekân bulunamadı. Aramayı güncelle ve mekân kimliğini yeniden seç.")
         elif candidate.place_id != place_id:
             raise ToolError("place_id_mismatch: Mekân kimliği adayla eşleşmiyor.")
-        elif candidate not in discovered_candidates.get(place_id, []):
+        elif _identity(candidate) not in discovered_candidates.get(place_id, []):
             raise ToolError("candidate_mismatch: Mekân adayı keşfedilen sağlayıcı kaydıyla eşleşmiyor.")
         tags_by_id, metadata_status = await providers.osm.tags_for([candidate])
         osm_tags = tags_by_id.get(candidate.place_id)
-        candidate = enriched_candidate(candidate, osm_tags)
+        candidate = enriched_candidate(candidate, osm_tags, osm_metadata_status=metadata_status)
         try:
             return await asyncio.to_thread(
                 place_details, candidate, catalog,
@@ -214,13 +230,15 @@ def create_server(
             enriched, metadata_status = discovered
             if metadata_status == "unavailable":
                 fallback = await provider_call(providers.heigit.search(query, limit=10, venues_only=True, near=near))
-                tags, _ = await providers.osm.tags_for(fallback)
-                enriched = [enriched_candidate(item, tags.get(item.place_id)) for item in fallback]
+                _seed_addendum(providers, fallback)
+                tags, fb_status = await providers.osm.tags_for(fallback)
+                enriched = [enriched_candidate(item, tags.get(item.place_id), osm_metadata_status=fb_status) for item in fallback]
                 enriched = [item for item in enriched if (not search_area or same_region(item, search_area)) and is_visit_worthy(item) and matches_category_preference(categories_for(query), item.categories)]
         else:
             candidates = await provider_call(providers.heigit.search(query, limit=limit + 1, venues_only=True, near=near))
+            _seed_addendum(providers, candidates)
             tags, metadata_status = await providers.osm.tags_for(candidates)
-            enriched = [enriched_candidate(item, tags.get(item.place_id)) for item in candidates]
+            enriched = [enriched_candidate(item, tags.get(item.place_id), osm_metadata_status=metadata_status) for item in candidates]
             if search_area:
                 enriched = [item for item in enriched if same_region(item, search_area)]
         excluded = {excluded_place_id, *excluded_place_ids}
@@ -228,6 +246,9 @@ def create_server(
         if search_area and area_scale(search_area) == 'local':
             anchor = await resolve_local_area(providers.osm, providers.heigit, search_area)
             enriched = [p for p in enriched if anchor is not None and within_scope(p, search_area, anchor)]
+        if discovered is not None and metadata_status != "unavailable" and enriched:
+            tags, tag_status = await providers.osm.tags_for(enriched)
+            enriched = [enriched_candidate(item, tags.get(item.place_id), osm_metadata_status=tag_status) for item in enriched]
         remember_candidates(enriched)
         return AlternativeMatches(candidates=enriched, osm_metadata_status=metadata_status, discovery_source='heigit-poi' if enriched and enriched[0].source.provider == 'heigit-poi' else 'overpass' if discovered is not None and metadata_status == 'available' else 'pelias')
 

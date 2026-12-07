@@ -7,7 +7,7 @@ import './styles.css'
 import { ApiError, createPlan, getPlan, revisePlan, type Candidate, type PlanResult, type Preferences, type Stop } from './api'
 import FavoriteRoutes, { buildFavorite, dedupeFavorites, readFavorites, storeFavorites, type Favorite } from './FavoriteRoutes'
 import PlanForm from './PlanForm'
-import { hasWorkspacePrompt, resultRequestsWorkspace, PlanNotes, PlanTotals, StopList, ToolActivity } from './PlanDetails'
+import { CandidateFactsView, hasWorkspacePrompt, isWorkspaceCandidate, resultRequestsWorkspace, PlanNotes, PlanTotals, StopList, ToolActivity, VenueSources } from './PlanDetails'
 import RouteMap from './RouteMap'
 import InspirationGrid from './InspirationGrid'
 import SavedPlaces, { readPlaces, readLists, listSignature, placeResult, PLACE_KEY, LIST_KEY, type SavedPlace, type SavedList } from './SavedPlaces'
@@ -310,11 +310,16 @@ function App() {
             {result?.kind === 'locations' && (candidates.length ? (
               <ol className="stop-list" aria-label="Mekân adayları">
                 {candidates.map((candidate, index) => <li key={candidate.place_id}>
-                  <button type="button" className="stop-card" aria-pressed={selected === index} onClick={() => setSelected(index)}>
+                  <button type="button" className={selected === index ? 'stop-card selected' : 'stop-card'} aria-pressed={selected === index} onClick={() => setSelected(index)}>
                     <span className="stop-index">{index + 1}</span><span className="stop-body">
-                      <strong>{candidate.name}</strong><span className="stop-address">{candidate.address_label}</span>
+                      <strong>{candidate.name}</strong>
+                      {candidate.address_label && <span className="stop-address">{candidate.address_label}</span>}
+                      <CandidateFactsView candidate={candidate} workspaceRequested={workspaceRequested} />
                     </span>
                   </button>
+                  {candidate.facts && (
+                    <VenueSources facts={candidate.facts} showWorkspaceFacts={workspaceRequested || isWorkspaceCandidate(candidate)} />
+                  )}
                   <button type="button" className="outline place-favorite" disabled={pending !== null}
                     aria-label={`${candidate.name} ${places.some(item => item.id === candidate.place_id) ? 'mekân favorisinden çıkar' : 'mekân favorisine ekle'}`}
                     aria-pressed={places.some(item => item.id === candidate.place_id)} onClick={() => togglePlace(candidate)}>

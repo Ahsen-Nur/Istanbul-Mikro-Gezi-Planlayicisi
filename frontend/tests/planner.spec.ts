@@ -509,3 +509,72 @@ test('tarayıcı kaydı başarısızsa yanlış kaydedildi bildirimi verilmez', 
   await expect(page.getByRole('alert')).toContainText('mevcut kayıtlar korundu')
   await expect(page.getByRole('button', { name: 'Listeyi kaydet', exact: true })).toBeEnabled()
 })
+
+test('kaynaklı çalışma saati, ücret, erişilebilirlik ve bağlama duyarlı çalışma bilgileri gösterilir', async ({ page }) => {
+  const verifiedAt = '2026-12-07T18:00:00Z'
+  const museumFacts = {
+    opening_hours: {
+      status: 'known' as const,
+      source: 'https://www.openstreetmap.org/way/8802',
+      verified_at: verifiedAt,
+      note: null,
+      value: [1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, opens: '09:00:00', closes: '17:00:00', full_day: false })),
+    },
+    admission_fee: {
+      status: 'unknown' as const,
+      value: null,
+      source: 'https://www.openstreetmap.org/way/8802',
+      verified_at: verifiedAt,
+      note: 'Kaynakta girişin ücretli olduğu belirtiliyor; güncel tutar kayıtlı değil.',
+    },
+    wheelchair_accessible: {
+      status: 'known' as const,
+      value: true,
+      source: 'https://www.openstreetmap.org/way/8802',
+      verified_at: verifiedAt,
+      note: 'OSM kaynağı bildirimi; yerinde doğrulama değildir.',
+    },
+    wifi: unknown,
+    power_outlets: unknown,
+    laptop_friendly: unknown,
+  }
+  const cafeFacts = {
+    opening_hours: {
+      status: 'known' as const,
+      source: 'https://www.openstreetmap.org/node/8801',
+      verified_at: verifiedAt,
+      note: null,
+      value: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, opens: '08:00:00', closes: '22:00:00', full_day: false })),
+    },
+    admission_fee: unknown,
+    wheelchair_accessible: {
+      status: 'unknown' as const,
+      value: null,
+      source: 'https://www.openstreetmap.org/node/8801',
+      verified_at: verifiedAt,
+      note: 'Kısmi erişim (OSM: sınırlı)',
+    },
+    wifi: { status: 'known' as const, value: true, source: 'https://www.openstreetmap.org/node/8801', verified_at: verifiedAt, note: null },
+    power_outlets: { status: 'known' as const, value: true, source: 'https://www.openstreetmap.org/node/8801', verified_at: verifiedAt, note: null },
+    laptop_friendly: { status: 'known' as const, value: true, source: 'https://www.openstreetmap.org/node/8801', verified_at: verifiedAt, note: null },
+  }
+  const museumPlace = { ...place('m1', 'Zengin Müze', 28.98, 41.01), categories: ['museum'], facts: museumFacts }
+  const cafePlace = { ...place('c1', 'Zengin Kafe', 28.99, 41.02), categories: ['cafe'], facts: cafeFacts }
+
+  await page.route('**/api/v1/plans', route => route.fulfill({
+    json: { ...base, kind: 'locations', candidates: [museumPlace, cafePlace], requested_result_count: 2 },
+  }))
+  await page.goto('/')
+  await page.getByLabel('Nasıl bir gezi istiyorsun?').fill('Müze ve kafe öner.')
+  await page.getByRole('button', { name: 'Gezi planı oluştur', exact: true }).click()
+
+  await expect(page.getByText('Çalışma saatleri: Pzt Kapalı · Sal–Paz 09:00–17:00')).toBeVisible()
+  await expect(page.getByText('Kaynakta girişin ücretli olduğu belirtiliyor; güncel tutar kayıtlı değil.')).toBeVisible()
+  await expect(page.getByText('Erişilebilirlik: Kaynakta var', { exact: true })).toHaveCount(1)
+  await expect(page.getByText('Çalışma saatleri: Her gün 08:00–22:00')).toBeVisible()
+  await expect(page.getByText('Priz: Kaynakta var', { exact: true })).toHaveCount(1)
+  await expect(page.getByText('Wi-Fi: Kaynakta var', { exact: true })).toHaveCount(1)
+  await expect(page.getByText('Bilgisayarla çalışma: Kaynakta var', { exact: true })).toHaveCount(1)
+  await expect(page.getByText('Erişilebilirlik: Kısmi erişim (OSM: sınırlı)', { exact: true })).toHaveCount(1)
+  await expect(page.getByText('Veri kaynakları')).toHaveCount(2)
+})

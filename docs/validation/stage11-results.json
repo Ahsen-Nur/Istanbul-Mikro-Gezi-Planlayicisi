@@ -1,0 +1,119 @@
+{
+  "stage": "11",
+  "date": "2026-12-07",
+  "reference_commit": "3aaf4fc53138d904117f4a92b11f02b49862baca",
+  "model": "gemini-3.5-flash-lite",
+  "automated_tests": {
+    "backend": {
+      "unique_total": 123,
+      "default_passed": 122,
+      "default_skipped": 1,
+      "seconds": 41.478,
+      "postgres_separate_passed": 1,
+      "unique_passed_total": 123
+    },
+    "frontend": {
+      "passed": 19,
+      "seconds": 11.3
+    },
+    "unique_automated_total": 142,
+    "typescript": "passed",
+    "production_build": "passed",
+    "migration": "0004 (head)",
+    "new_migration_required": false
+  },
+  "enrichments": [
+    "HeiGIT POI fallback partial osm_tags no longer block batched Overpass/Nominatim full-tag enrichment in search_places, find_alternatives and get_place_details.",
+    "Pelias properties.addendum.osm tags are preserved without extra HTTP requests.",
+    "Extended parse_opening_hours supports off/closed weekdays, rule overrides, comma-separated weekday blocks, single-digit hours, en-dashes, quoted comments and trailing semicolons while keeping PH/SH/seasonal/astronomical expressions unverified for strict itinerary validation safety.",
+    "Expanded tag extraction covers fee=no/0, prefix and suffix charge amounts, fee=yes unpriced notice, internet_access/wifi/wlan + fee notes, socket and socket:* subkeys + power_supply, laptop_friendly/laptop/coworking/workspace, and wheelchair=yes/designated/no/limited plus toilets:wheelchair.",
+    "Frontend renders verified opening hours, fee notes, source provenance and verified_at on both itinerary stops and locations candidate cards while preserving contextual workspace-field filtering."
+  ],
+  "live_verification": {
+    "overpass_status_during_check": "HTTP 502 (automatic Nominatim extratags batch lookup fallback verified)",
+    "kadikoy_workspace_cafes_api": {
+      "request": "Kadıköy'de bilgisayarımla çalışabileceğim beş kafe öner.",
+      "http_status": 200,
+      "seconds": 13.97,
+      "candidates": 5,
+      "verified_examples": [
+        {
+          "name": "Kameriye Cafe & Çay Bahçesi",
+          "place_id": "openstreetmap:venue:way/1132669063",
+          "wheelchair_accessible": false
+        },
+        {
+          "name": "Beltur Caddebostan Sahil Kafe",
+          "place_id": "openstreetmap:venue:way/235683640",
+          "opening_hours_note": "Kaynak çalışma saati: Mo-Su,PH 00:00-00:00 (tatil/mevsim koşulu otomatik doğrulanmadı)."
+        }
+      ]
+    },
+    "fatih_museums_api": {
+      "request": "Fatih'te beş müze öner.",
+      "http_status": 200,
+      "seconds": 3.15,
+      "candidates": 5,
+      "verified_examples": [
+        {
+          "name": "İstanbul Üniversitesi Rıdvan Çelikel Arkeoloji Müzesi",
+          "place_id": "openstreetmap:venue:node/9217099231",
+          "admission_fee": {
+            "amount": "0",
+            "currency": "TRY"
+          }
+        }
+      ]
+    },
+    "fatih_cafes_and_sultanahmet_museums_mcp": {
+      "fatih_kafe": [
+        {
+          "name": "Starbucks",
+          "place_id": "openstreetmap:venue:node/2113030155",
+          "wheelchair_accessible": true
+        },
+        {
+          "name": "Türkistan Kültür Evi - Kitap & Kahve",
+          "place_id": "openstreetmap:venue:way/110314225",
+          "opening_hours_status": "known",
+          "opening_hours_windows": 7
+        },
+        {
+          "name": "Eylül Cafe / Espresso House / Ilter's Coffee",
+          "wheelchair_note": "Kısmi erişim (OSM: sınırlı)"
+        }
+      ],
+      "sultanahmet_muze": [
+        {
+          "name": "Ayasofya Tarih ve Deneyim Müzesi",
+          "place_id": "openstreetmap:venue:node/11867279469",
+          "opening_hours_status": "known",
+          "opening_hours_windows": 7,
+          "admission_fee": {
+            "amount": "25",
+            "currency": "EUR"
+          }
+        },
+        {
+          "name": "Türk ve İslam Eserleri Müzesi",
+          "place_id": "openstreetmap:venue:node/5113500256",
+          "opening_hours_status": "known",
+          "opening_hours_windows": 7,
+          "wifi": true,
+          "wheelchair_note": "Kısmi erişim (OSM: sınırlı)"
+        },
+        {
+          "name": "Büyük Saray Mozaikleri Müzesi",
+          "place_id": "openstreetmap:venue:way/1153966162",
+          "opening_hours_note": "Kaynakta mekânın kapalı olduğu belirtiliyor."
+        }
+      ]
+    }
+  },
+  "remaining_data_limitations": [
+    "Many Istanbul venues in OpenStreetMap genuinely lack socket:*, wifi, laptop_friendly, fee or opening_hours tags; missing facts remain unverified.",
+    "fee=yes without charge=* reports paid admission without fabricating a TRY/EUR amount.",
+    "PH/SH public holiday and seasonal month rules are displayed as source notes rather than asserted as guaranteed weekly OpeningWindow schedules.",
+    "OSM tags represent community/provider metadata rather than on-site physical inspection."
+  ]
+}

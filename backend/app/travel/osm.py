@@ -28,10 +28,18 @@ NOMINATIM_USER_AGENT = (
 NOMINATIM_MIN_INTERVAL = 1.1
 NOMINATIM_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60
 OSM_OBJECT_ID = re.compile(r"openstreetmap:[^:]+:(node|way|relation)/(\d+)")
-DAY_NUMBERS = {"Mo": 0, "Tu": 1, "We": 2, "Th": 3, "Fr": 4, "Sa": 5, "Su": 6}
+DAY_NUMBERS = {"mo": 0, "tu": 1, "we": 2, "th": 3, "fr": 4, "sa": 5, "su": 6}
 DAY_TOKEN = r"(?:Mo|Tu|We|Th|Fr|Sa|Su)"
-TIME_TOKEN = r"(?:[01]\d|2[0-3]):[0-5]\d"
-TIME_RANGE = re.compile(rf"({TIME_TOKEN})-({TIME_TOKEN}|24:00)\Z")
+TIME_TOKEN = r"(?:[01]?\d|2[0-3]):[0-5]\d"
+TIME_RANGE = re.compile(rf"\s*({TIME_TOKEN})\s*[-–]\s*({TIME_TOKEN}|24:00)\s*\Z")
+UNSUPPORTED_HOURS_TOKENS = re.compile(
+    r"\b(?:ph|sh|sunrise|sunset|dawn|dusk|easter|week|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|appointment)\b|[+?]",
+    re.IGNORECASE,
+)
+DAY_RULE_SPLIT = re.compile(
+    rf"(?:(?<=\d)|(?<=off)|(?<=closed)|(?<=24/7))\s*,\s*(?={DAY_TOKEN}\b)",
+    re.IGNORECASE,
+)
 VISIT_TAG_VALUES = {
     ("tourism", "attraction"), ("tourism", "museum"), ("tourism", "gallery"),
     ("tourism", "viewpoint"), ("tourism", "artwork"), ("tourism", "zoo"),
@@ -314,10 +322,23 @@ def primary_category(tags: dict[str, str]) -> str | None:
     return None
 
 
-def _weekdays(value: str) -> list[int] | None:
+def _parse_hhmm(raw: str) -> time:
+    hour_str, minute_str = raw.strip().split(":", 1)
+    return time(int(hour_str), int(minute_str))
+
+
+def _weekdays(value: str) -> tuple[list[int], bool] | None:
+    """Return (sorted_weekdays, holiday_only) or None if invalid."""
     selected: set[int] = set()
-    for item in value.split(","):
-        parts = item.split("-")
+    saw_holiday = False
+    for raw_item in value.split(","):
+        item = raw_item.strip()
+        if not item:
+            return None
+        if item.upper() in {"PH", "SH"}:
+            saw_holiday = True
+            continue
+        parts = [p.strip().casefold() for p in item.split("-")]
         if len(parts) == 1 and parts[0] in DAY_NUMBERS:
             selected.add(DAY_NUMBERS[parts[0]])
             continue
@@ -332,67 +353,237 @@ def _weekdays(value: str) -> list[int] | None:
             current = (current + 1) % 7
         else:
             return None
-    return sorted(selected)
+    if not selected and saw_holiday:
+        return [], True
+    return (sorted(selected), False) if selected else None
 
 
 def parse_opening_hours(value: str | None) -> list[OpeningWindow] | None:
     if not value:
         return None
-    expression = value.strip()
-    if expression == "24/7":
+    # Strip harmless double-quoted comments (e.g. "son giriş 17:00") before parsing.
+    expression = re.sub(r'"[^"]*"', "", value).strip().strip(";").strip()
+    if not expression:
+        return None
+    if expression.casefold() in {"24/7", "00:00-24:00", "daily 00:00-24:00", "mo-su 00:00-24:00"}:
         return [
             OpeningWindow(weekday=day, opens=time(0), closes=time(0), full_day=True)
             for day in range(7)
         ]
+    if UNSUPPORTED_HOURS_TOKENS.search(expression):
+        return None
 
-    windows: list[OpeningWindow] = []
-    for clause in expression.split(";"):
-        clause = clause.strip()
-        if not clause or any(token in clause for token in ("PH", "SH", "sunrise", "sunset", "off", "closed")):
-            return None
-        first, separator, remainder = clause.partition(" ")
-        if separator and re.fullmatch(rf"{DAY_TOKEN}(?:[-,]{DAY_TOKEN})*", first):
-            weekdays = _weekdays(first)
+    by_day: dict[int, list[tuple[time, time, bool]]] = {}
+    raw_clauses: list[str] = []
+    for semi_part in expression.split(";"):
+        semi_part = semi_part.strip()
+        if not semi_part:
+            continue
+        raw_clauses.extend(part.strip() for part in DAY_RULE_SPLIT.split(semi_part) if part.strip())
+
+    if not raw_clauses:
+        return None
+
+    day_selector_re = re.compile(rf"{DAY_TOKEN}(?:\s*[-,]\s*{DAY_TOKEN})*\Z", re.IGNORECASE)
+    for clause in raw_clauses:
+        if clause.casefold() == "24/7":
+            for day in range(7):
+                by_day[day] = [(time(0), time(0), True)]
+            continue
+        # Normalize spaces inside day selector like "Mo - Fr, PH 09:00-18:00" -> "Mo-Fr,PH 09:00-18:00"
+        normalized_clause = re.sub(r"\s*([-])\s*(?=[A-Za-z]{2}\b)", r"\1", clause)
+        normalized_clause = re.sub(r"(?<=\b[A-Za-z]{2})\s*,\s*(?=[A-Za-z]{2}\b)", ",", normalized_clause)
+        first, separator, remainder = normalized_clause.partition(" ")
+        if separator and day_selector_re.fullmatch(first):
+            parsed_days = _weekdays(first)
+            if parsed_days is None:
+                return None
+            weekdays, holiday_only = parsed_days
+            if holiday_only:
+                continue
+            time_expression = remainder.strip()
+        elif separator and first.casefold() == "daily":
+            weekdays = list(range(7))
             time_expression = remainder.strip()
         else:
             weekdays = list(range(7))
-            time_expression = clause
+            time_expression = normalized_clause.strip()
+
         if not weekdays or not time_expression:
             return None
 
-        ranges = time_expression.split(",")
+        lowered_time = time_expression.casefold()
+        if lowered_time in {"off", "closed"}:
+            for day in weekdays:
+                by_day.pop(day, None)
+            continue
+        if lowered_time in {"24/7", "open"}:
+            if lowered_time == "open":
+                return None
+            for day in weekdays:
+                by_day[day] = [(time(0), time(0), True)]
+            continue
+
+        ranges = [r.strip() for r in time_expression.split(",") if r.strip()]
+        if not ranges:
+            return None
         parsed_ranges: list[tuple[time, time, bool]] = []
         for time_range in ranges:
-            match = TIME_RANGE.fullmatch(time_range.strip())
+            match = TIME_RANGE.fullmatch(time_range)
             if not match:
                 return None
-            opens = time.fromisoformat(match.group(1))
-            closes = time(0) if match.group(2) == "24:00" else time.fromisoformat(match.group(2))
-            full_day = match.group(1) == "00:00" and match.group(2) == "24:00"
+            start_raw, end_raw = match.group(1), match.group(2)
+            opens = _parse_hhmm(start_raw)
+            closes = time(0) if end_raw == "24:00" else _parse_hhmm(end_raw)
+            full_day = opens == time(0) and (end_raw == "24:00" or closes == time(0))
             if opens == closes and not full_day:
                 return None
             parsed_ranges.append((opens, closes, full_day))
 
-        windows.extend(
-            OpeningWindow(weekday=day, opens=opens, closes=closes, full_day=full_day)
-            for day in weekdays
-            for opens, closes, full_day in parsed_ranges
-        )
+        for day in weekdays:
+            by_day[day] = parsed_ranges
+
+    windows = [
+        OpeningWindow(weekday=day, opens=opens, closes=closes, full_day=full_day)
+        for day in sorted(by_day)
+        for opens, closes, full_day in by_day[day]
+    ]
     return windows or None
 
 
+CURRENCY_MAP = {"TL": "TRY", "TRY": "TRY", "EUR": "EUR", "€": "EUR", "USD": "USD", "$": "USD", "GBP": "GBP", "£": "GBP"}
+CHARGE_SUFFIX_RE = re.compile(
+    r"\s*(\d+(?:[.,]\d{1,2})?)\s*(TRY|TL|EUR|USD|GBP|€|\$|£)(?:\s*/\s*(?:person|adult|kişi|kisi))?\s*\Z",
+    re.IGNORECASE,
+)
+CHARGE_PREFIX_RE = re.compile(
+    r"\s*(TRY|TL|EUR|USD|GBP|€|\$|£)\s*(\d+(?:[.,]\d{1,2})?)(?:\s*/\s*(?:person|adult|kişi|kisi))?\s*\Z",
+    re.IGNORECASE,
+)
+
+
 def _fee_from_tags(tags: dict[str, str]) -> tuple[str, str] | None:
-    fee = tags.get("fee", "").casefold()
-    if fee == "no":
+    fee = tags.get("fee", "").strip().casefold()
+    if fee in {"no", "none", "0", "false"}:
         return "0", "TRY"
-    charge = tags.get("charge", "")
-    match = re.fullmatch(r"\s*(\d+(?:[.,]\d{1,2})?)\s*(TRY|TL|EUR|USD|GBP|€|\$|£)\s*", charge, re.IGNORECASE)
-    if match:
-        currency = {"TL": "TRY", "€": "EUR", "$": "USD", "£": "GBP"}.get(
-            match.group(2).upper(), match.group(2).upper()
-        )
-        return match.group(1).replace(",", "."), currency
+    for key in ("charge", "fee:amount"):
+        raw_charge = tags.get(key, "").strip()
+        if not raw_charge:
+            continue
+        first_clause = raw_charge.split(";", 1)[0].strip()
+        if first_clause.casefold() in {"no", "none", "free", "0"}:
+            return "0", "TRY"
+        match = CHARGE_SUFFIX_RE.fullmatch(first_clause)
+        if match:
+            currency = CURRENCY_MAP[match.group(2).upper()]
+            return match.group(1).replace(",", "."), currency
+        prefix_match = CHARGE_PREFIX_RE.fullmatch(first_clause)
+        if prefix_match:
+            currency = CURRENCY_MAP[prefix_match.group(1).upper()]
+            return prefix_match.group(2).replace(",", "."), currency
     return None
+
+
+def fee_note_from_tags(tags: dict[str, str] | None) -> str | None:
+    if not tags:
+        return None
+    fee = tags.get("fee", "").strip().casefold()
+    if fee in {"yes", "true", "customers"} or tags.get("toll", "").strip().casefold() == "yes":
+        return "Kaynakta girişin ücretli olduğu belirtiliyor; güncel tutar kayıtlı değil."
+    if tags.get("charge"):
+        return "Kaynakta ücret kaydı var ancak tekil tutar ayrıştırılamadı."
+    return None
+
+
+def extract_feature_observations(
+    tags: dict[str, str] | None,
+) -> dict[str, tuple[bool | None, str | None]]:
+    """Extract (bool_or_none, note) from OSM tags without guessing missing facts."""
+    if not tags:
+        return {}
+    out: dict[str, tuple[bool | None, str | None]] = {}
+    default_note = "OSM kaynağı bildirimi; yerinde doğrulama değildir."
+
+    # 1. Wi-Fi
+    ia = tags.get("internet_access", "").strip().casefold()
+    ia_tokens = {part.strip() for part in ia.split(";") if part.strip()}
+    ia_wlan = tags.get("internet_access:wlan", "").strip().casefold()
+    wifi_tag = tags.get("wifi", "").strip().casefold()
+    wlan_tag = tags.get("wlan", "").strip().casefold()
+    ia_fee = tags.get("internet_access:fee", "").strip().casefold()
+    if (
+        ia_tokens & {"wlan", "yes", "wifi", "public", "customers", "free"}
+        or ia_wlan in {"yes", "customers", "free", "public"}
+        or wifi_tag in {"yes", "free", "customers", "wlan", "public"}
+        or wlan_tag in {"yes", "free", "customers", "public"}
+    ):
+        wifi_note = (
+            "OSM kaynağı bildirimi (ücretsiz Wi-Fi); yerinde doğrulama değildir."
+            if ia_fee in {"no", "none", "free"} or wifi_tag == "free" or ia == "free"
+            else "OSM kaynağı bildirimi (ücretli Wi-Fi); yerinde doğrulama değildir."
+            if ia_fee == "yes"
+            else default_note
+        )
+        out["wifi"] = (True, wifi_note)
+    elif ia == "no" or wifi_tag == "no" or wlan_tag == "no" or (ia_wlan == "no" and not ia_tokens):
+        out["wifi"] = (False, default_note)
+
+    # 2. Power outlets (socket, socket:*, power_supply)
+    socket_raw = tags.get("socket", "").strip().casefold()
+    power_raw = tags.get("power_supply", "").strip().casefold()
+    socket_sub = [
+        v.strip().casefold()
+        for k, v in tags.items()
+        if k.casefold().startswith("socket:") and not k.casefold().endswith((":note", ":description")) and v.strip()
+    ]
+    has_positive_sub = any(
+        val in {"yes", "customers", "public", "true"} or (val.isdigit() and int(val) > 0)
+        for val in socket_sub
+    )
+    if (
+        socket_raw in {"yes", "customers", "public", "schuko", "type_f", "type_c", "europlug", "usb"}
+        or power_raw in {"yes", "schuko", "sockets", "customers", "public"}
+        or has_positive_sub
+        or (socket_raw.isdigit() and int(socket_raw) > 0)
+    ):
+        out["power_outlets"] = (True, default_note)
+    elif socket_raw in {"no", "0", "none"} or power_raw in {"no", "none"} or (
+        socket_sub and all(val in {"no", "0", "none", "false"} for val in socket_sub)
+    ):
+        out["power_outlets"] = (False, default_note)
+
+    # 3. Laptop / workspace suitability
+    lf = tags.get("laptop_friendly", "").strip().casefold()
+    laptop = tags.get("laptop", "").strip().casefold()
+    cowork = tags.get("coworking", "").strip().casefold()
+    workspace = tags.get("workspace", "").strip().casefold()
+    if (
+        lf in {"yes", "customers", "free", "public"}
+        or laptop in {"yes", "customers", "allowed"}
+        or cowork == "yes"
+        or workspace == "yes"
+        or tags.get("amenity", "").strip().casefold() == "coworking_space"
+        or tags.get("office", "").strip().casefold() == "coworking"
+    ):
+        out["laptop_friendly"] = (True, default_note)
+    elif lf in {"no", "prohibited"} or laptop in {"no", "prohibited"}:
+        out["laptop_friendly"] = (False, default_note)
+    elif lf == "limited" or laptop == "limited":
+        out["laptop_friendly"] = (None, "Kaynakta sınırlı çalışma imkânı bildirilmiş")
+
+    # 4. Accessibility (wheelchair, toilets:wheelchair)
+    wc = tags.get("wheelchair", "").strip().casefold()
+    toilets_wc = tags.get("toilets:wheelchair", "").strip().casefold()
+    if wc in {"yes", "designated", "true"}:
+        out["wheelchair_accessible"] = (True, default_note)
+    elif wc in {"no", "false"}:
+        out["wheelchair_accessible"] = (False, default_note)
+    elif wc == "limited":
+        out["wheelchair_accessible"] = (None, "Kısmi erişim (OSM: sınırlı)")
+    elif toilets_wc == "yes":
+        out["wheelchair_accessible"] = (None, "Giriş doğrulanmadı (engelsiz tuvalet kaydı var)")
+
+    return out
 
 
 class OpenStreetMap:
@@ -410,10 +601,22 @@ class OpenStreetMap:
         self.nominatim_url = nominatim_url
         self.nominatim_cache_path = nominatim_cache_path or _nominatim_cache_path()
         self._cache: dict[str, dict[str, str]] = {}
+        self._full_tag_ids: set[str] = set()
         self._overpass_unavailable = False
         self._nominatim_unavailable = False
         self._metadata_available = False
         self._nominatim_lock = asyncio.Lock()
+
+    def seed_partial_tags(self, place_id: str, tags: dict[str, str]) -> None:
+        if not tags:
+            return
+        existing = self._cache.get(place_id, {})
+        self._cache[place_id] = {**tags, **existing}
+
+    def store_full_tags(self, place_id: str, tags: dict[str, str]) -> None:
+        existing = self._cache.get(place_id, {})
+        self._cache[place_id] = {**existing, **tags}
+        self._full_tag_ids.add(place_id)
 
     async def _lookup_missing_tags(
         self, missing: dict[str, tuple[str, str]],
@@ -430,7 +633,7 @@ class OpenStreetMap:
             return
         for place_id, reference in missing.items():
             if reference in cached:
-                self._cache[place_id] = cached[reference]
+                self.store_full_tags(place_id, cached[reference])
         unresolved = {
             place_id: reference for place_id, reference in missing.items()
             if reference not in cached
@@ -518,7 +721,7 @@ class OpenStreetMap:
                 tags_by_reference[(element.osm_type, str(element.osm_id))] = tags
             for place_id, reference in unresolved.items():
                 tags = tags_by_reference.setdefault(reference, {})
-                self._cache[place_id] = tags
+                self.store_full_tags(place_id, tags)
             self._metadata_available = True
             try:
                 await asyncio.to_thread(
@@ -539,7 +742,11 @@ class OpenStreetMap:
         if not references:
             return {}, "not_requested"
 
-        missing = {key: value for key, value in references.items() if key not in self._cache}
+        providers_by_id = {candidate.place_id: candidate.source.provider for candidate in candidates}
+        missing = {
+            key: value for key, value in references.items()
+            if key not in self._cache or (key not in self._full_tag_ids and providers_by_id.get(key) == "heigit-poi")
+        }
         if missing and not self._overpass_unavailable:
             by_type: dict[str, list[str]] = {"node": [], "way": [], "relation": []}
             for kind, object_id in missing.values():
@@ -580,7 +787,7 @@ class OpenStreetMap:
                     (element.type, str(element.id)): element.tags for element in payload.elements
                 }
                 for place_id, reference in missing.items():
-                    self._cache[place_id] = object_tags.get(reference, {})
+                    self.store_full_tags(place_id, object_tags.get(reference, {}))
                 self._metadata_available = True
             if self._overpass_unavailable:
                 await self._lookup_missing_tags(missing)
@@ -596,12 +803,23 @@ class OpenStreetMap:
         return result, status
 
 
-def enriched_candidate(candidate: PlaceCandidate, tags: dict[str, str] | None) -> PlaceCandidate:
-    if not tags:
-        return candidate
-    return candidate.model_copy(update={
-        "categories": list(dict.fromkeys([*candidate.categories, *categories_from_tags(tags)]))
-    })
+def enriched_candidate(
+    candidate: PlaceCandidate,
+    tags: dict[str, str] | None,
+    *,
+    osm_metadata_status: str = "not_requested",
+) -> PlaceCandidate:
+    from .catalog import build_venue_facts
+    updates: dict[str, object] = {}
+    if tags:
+        updates["categories"] = list(dict.fromkeys([*candidate.categories, *categories_from_tags(tags)]))
+    updated = candidate.model_copy(update=updates) if updates else candidate
+    if tags is not None or osm_metadata_status != "not_requested":
+        effective_status = "available" if (tags and osm_metadata_status == "not_requested") else osm_metadata_status
+        updated = updated.model_copy(update={
+            "facts": build_venue_facts(updated, osm_tags=tags, osm_metadata_status=effective_status),
+        })
+    return updated
 
 
 def osm_observations(

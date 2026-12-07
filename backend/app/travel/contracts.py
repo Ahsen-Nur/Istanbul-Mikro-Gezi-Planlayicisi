@@ -40,6 +40,7 @@ class PlaceCandidate(BaseModel):
     geographic_level: str | None = None
     bounding_box: tuple[Longitude, Latitude, Longitude, Latitude] | None = None
     source: Source
+    facts: "VenueFacts | None" = None
 
 
 class PlaceMatches(BaseModel):
@@ -84,6 +85,18 @@ class Observation(BaseModel, Generic[Value]):
     source: str | None = None
     verified_at: AwareDatetime | None = None
     note: str | None = "Bilinmiyor."
+
+
+class VenueFacts(BaseModel):
+    opening_hours: Observation[list[OpeningWindow]] = Field(default_factory=Observation)
+    admission_fee: Observation[AdmissionFee] = Field(default_factory=Observation)
+    wheelchair_accessible: Observation[bool] = Field(default_factory=Observation)
+    wifi: Observation[bool] = Field(default_factory=Observation)
+    power_outlets: Observation[bool] = Field(default_factory=Observation)
+    laptop_friendly: Observation[bool] = Field(default_factory=Observation)
+
+
+PlaceCandidate.model_rebuild()
 
 
 class PlaceDetails(BaseModel):

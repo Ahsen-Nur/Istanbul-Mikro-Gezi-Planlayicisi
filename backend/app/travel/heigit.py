@@ -46,6 +46,18 @@ class PeliasProperties(BaseModel):
     county: str | None = None
     borough: str | None = None
     layer: str | None = None
+    addendum: dict[str, object] | None = None
+
+
+def pelias_osm_tags(props: PeliasProperties) -> dict[str, str]:
+    osm_data = (props.addendum or {}).get("osm") if isinstance(props.addendum, dict) else None
+    if not isinstance(osm_data, dict):
+        return {}
+    return {
+        str(k): str(v).strip()
+        for k, v in osm_data.items()
+        if isinstance(k, str) and isinstance(v, (str, int, float)) and not isinstance(v, bool) and str(v).strip()
+    }
 
 
 class PeliasFeature(BaseModel):
@@ -80,6 +92,7 @@ class HeiGIT:
     def __init__(self, client: httpx.AsyncClient, api_key: str | None) -> None:
         self.client = client
         self._api_key = api_key
+        self.addendum_tags: dict[str, dict[str, str]] = {}
 
     async def _request(self, method: str, path: str, **kwargs) -> httpx.Response:
         if not self._api_key:
@@ -138,6 +151,9 @@ class HeiGIT:
                         and BOUNDS["min_lat"] <= latitude <= BOUNDS["max_lat"]):
                     continue
                 categories = [props.category] if isinstance(props.category, str) else props.category or []
+                extra_tags = pelias_osm_tags(props)
+                if extra_tags:
+                    self.addendum_tags[props.gid] = extra_tags
                 candidates[props.gid] = PlaceCandidate(
                     place_id=props.gid, name=props.name, address_label=props.label,
                     coordinate=coordinate, categories=categories,

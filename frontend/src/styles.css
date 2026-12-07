@@ -232,3 +232,4 @@ textarea::placeholder, input::placeholder { color: #68716b; opacity: 1; }
 
 .place-favorite { margin: 5px 0 10px 42px; display: inline-flex; align-items: center; gap: 6px; }
 .result-count { color: var(--accent); font-weight: 650; margin: 8px 0; }
+.known-fact { display: block; margin-top: 4px; font-size: .82rem; font-weight: 600; color: var(--accent); }

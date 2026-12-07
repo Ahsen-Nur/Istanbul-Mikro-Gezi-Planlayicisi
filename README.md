@@ -4,7 +4,7 @@
 
 **Proje durumu** · MCP sunucusu, agent, REST API ve Türkçe gezi planlama arayüzü hazır.
 
-Aşama 09 doğrulaması: **121/121 benzersiz backend testi** (izole PostgreSQL dahil), **18/18 Playwright testi**, TypeScript kontrolü ve production build başarılı. Öneri sayısı, kategori odağı, tekil mekân favorileri ve liste kaydetme tamamlandı. [Güncel teknik kanıt](docs/validation/stage09-results.json) kontrollü testler ile canlı servis sonuçlarını ayırır; [önceki Aşama 08 kaydı](docs/validation/stage08-results.json) korunur.
+Aşama 11 doğrulaması: **123/123 benzersiz backend testi** (izole PostgreSQL dahil), **19/19 Playwright testi** (toplam **142/142** benzersiz otomatik test), TypeScript kontrolü ve production build başarılı. Kaynaklı açılış saati, giriş ücreti, erişilebilirlik ve bağlama duyarlı priz/Wi-Fi/bilgisayar uygunluğu zenginleştirmesi tamamlandı. [Güncel Aşama 11 kanıtı](docs/validation/stage11-results.json) ve [Aşama 09 kaydı](docs/validation/stage09-results.json) kontrollü testler ile canlı servis sonuçlarını ayırır.
 
 ## Temel özellikler
 
