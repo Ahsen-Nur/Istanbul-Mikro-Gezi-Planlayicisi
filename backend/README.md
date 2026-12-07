@@ -21,18 +21,6 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
 Başka bir terminalden `curl --fail http://127.0.0.1:8000/health` çalıştırın. HTTP 200 yanıtı `{"status":"ok"}` olmalı. Bu uç, API sürecinin yanıt verdiğini gösterir. Veritabanı bağlantısını ve migration durumunu `alembic current` ve `alembic check` ile denetleyin. OpenAPI arayüzü `http://127.0.0.1:8000/docs` adresindedir.
 
-## Başlangıç şeması
-
-- `places`, mekânı kaynak ve dış kimlik çiftiyle tanır. Çalışma saatleri ve ücret için ayrı kaynak ve doğrulama zamanı saklanabilir. Bilinmeyen değerler boş kalır.
-- `plans`, özgün istek, isteğe bağlı tercihler, durum ve biliniyorsa toplam süre ile maliyet tahminini saklar. Maliyet, para birimiyle birlikte tutulur.
-- `plan_stops`, bir planın sıralı duraklarını mekânlarla ilişkilendirir. Varış ve ayrılış zamanlarını, ziyaret süresini ve durağa giden rota etabının özetini tutabilir.
-- `agent_runs` ve `tool_calls`, agent ve MCP işlemleri için durum, zamanlama ve kısa operasyonel özet alanları sağlar. Ham model çıktısı, gizli akıl yürütme ve araç yükleri için alan ayrılmadı.
-- Plan silindiğinde duraklar, çalışmalar ve araç çağrıları veritabanında zincirleme silinir. Bir durağın kullandığı mekânın silinmesi kısıtlanır. Yerel MVP kayıtları UUID ile açılır.
-
-Migration SQL’ini bağlantı kurmadan incelemek için `backend/` dizininde `alembic upgrade head --sql` çalıştırın.
-
-Depo kökünde `docker compose down` çalıştırarak yerel PostgreSQL’i durdurabilirsiniz. Veriler adlandırılmış bir Docker biriminde saklanır.
-
 ## MCP sunucusu
 
 Yerel geliştirme için resmî MCP Python SDK 1.x `FastMCP` sunucusu stdio üzerinden çalışır. İstemci süreci başlatır ve `ClientSession.initialize()`, `list_tools()`, `call_tool()` sırasıyla MCP protokolünü kullanır. Başarılı araç sonuçları `structuredContent` alanında, araç hataları `isError` işaretiyle döner. [Resmî SDK istemci örneği](https://github.com/modelcontextprotocol/python-sdk/blob/main/examples/clients/simple-chatbot/mcp_simple_chatbot/main.py)
