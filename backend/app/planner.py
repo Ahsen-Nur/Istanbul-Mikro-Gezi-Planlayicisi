@@ -517,6 +517,35 @@ async def _projected_total_minutes(
     return (route_seconds + visit_seconds) / 60
 
 
+MAX_LIST_RESULTS = 20
+COUNT_WORDS = {"bir": 1, "iki": 2, "uc": 3, "dort": 4, "bes": 5, "alti": 6,
+               "yedi": 7, "sekiz": 8, "dokuz": 9, "on": 10, "yirmi": 20,
+               "otuz": 30, "kirk": 40, "elli": 50, "yuz": 100, "bin": 1000}
+
+
+def listing_count(message: str, default: int) -> int:
+    text = "".join(c for c in unicodedata.normalize("NFKD", message.casefold().replace("ı", "i")) if not unicodedata.combining(c))
+    # Only a count adjacent to a venue/result noun; hours and route stops are separate.
+    words = "|".join(COUNT_WORDS)
+    match = re.search(r"\b(\d{1,9}|(?:" + words + r")(?:\s+(?:" + words + r"))*)(?:\s+(?:adet|tane))?\s+(?:kutuphane|kafe|kahve|muze|park|tarihi|galeri|mekan|oneri|sonuc|sahil|cami)", text)
+    if not match:
+        return default
+    value = match.group(1)
+    if value.isdigit():
+        return max(1, int(value))
+    total = current = 0
+    for word in value.split():
+        number = COUNT_WORDS[word]
+        if number == 100:
+            current = max(1, current) * 100
+        elif number == 1000:
+            total += max(1, current) * 1000
+            current = 0
+        else:
+            current += number
+    return max(1, total + current)
+
+
 class Planner:
     def __init__(self, interpreter: Interpreter):
         self.interpreter = interpreter
@@ -528,6 +557,10 @@ class Planner:
         if previous is None and request.message.lower().strip(" .!?👋") in GREETING:
             return PlanResult(kind="answer", message="Merhaba! İstanbul’da nasıl bir gezi yapmak istersin?"), state
 
+        requested_text = feedback or request.message
+        unsupported = any(term in normalize(requested_text) for term in ("sosyaltesis", "hastane", "eczane", "benzinistasyon", "benzinlik"))
+        if unsupported and not categories_for(requested_text):
+            return PlanResult(kind="answer", message="Bu sistem İstanbul mikro gezileri içindir. Sosyal tesis, hastane, eczane ve benzin istasyonu kategorilerini güvenilir biçimde desteklemiyor. Kütüphane, kafe, müze, tarihî yapı, sanat galerisi/kültür merkezi, park, sahil, ibadet yeri veya manzara noktası arayabilirsin. Sağlık hizmetleri için resmî sağlık kaynaklarını kullan."), state
         intent = await self.interpreter.interpret(request, previous, feedback)
         context = intent.search_context
         if intent.action == "search" and context.geographic_region and not intent.preferences.search_area:
@@ -571,6 +604,10 @@ class Planner:
             preferences.required_categories = []
         if strict_text is None and 'kultur' in normalize(request.message) and 'kulturmerkez' not in normalize(request.message):
             preferences.preferred_categories = list(dict.fromkeys([*preferences.preferred_categories, 'kültür']))
+        explicit_kinds = categories_for(requested_text)
+        broad_culture = 'kultur' in normalize(requested_text) and 'kulturmerkez' not in normalize(requested_text)
+        if explicit_kinds and not broad_culture and not explicit_required and strict_text is None:
+            preferences.required_categories = explicit_kinds
         if preferences.required_categories:
             preferences.required_categories = categories_for(" ".join(preferences.required_categories)) or preferences.required_categories
 
@@ -583,11 +620,14 @@ class Planner:
                 if previous is None and intent.action in {"search", "geocode"}:
                     name = "search_places" if intent.action == "search" else "geocode_location"
                     query = (intent.queries or [request.message[:200]])[0]
-                    if name == "search_places" and context.category:
-                        query = " ".join(p for p in [preferences.search_area, context.category] if p)
+                    if name == "search_places" and (context.category or explicit_kinds):
+                        category_query = CANONICAL_QUERY_TERMS[explicit_kinds[0]] if len(explicit_kinds) == 1 else context.category or " ".join(CANONICAL_QUERY_TERMS[k] for k in explicit_kinds)
+                        query = " ".join(p for p in [preferences.search_area, category_query] if p)
                     payload = {"query": query}
                     if name == "search_places" and preferences.search_area:
                         payload["search_area"] = preferences.search_area
+                    if name == "search_places":
+                        return await self._list_places(tools, request, intent, preferences, query), state
                     found = await tools.call(name, payload, PlaceMatches)
                     notes = list(found.notices)
                     if context.requested_features:
@@ -620,6 +660,94 @@ class Planner:
                 missing_stop_count=preferences.target_stop_count,
                 shortfall_reasons=[message],
             ), state
+
+    async def _list_places(self, tools: Tools, request: PlanRequest, intent: Intent,
+                           preferences: TripPreferences, query: str) -> PlanResult:
+        requested = listing_count(request.message, intent.requested_result_count)
+        target = min(requested, MAX_LIST_RESULTS)
+        candidates: list[PlaceCandidate] = []
+        notices: list[str] = []
+        selector = callable(getattr(type(self.interpreter), "select_tool", None))
+        calls = 0
+        while tools.state.agent_steps < MAX_AGENT_STEPS and len(candidates) < target:
+            name = "search_places" if calls == 0 else "find_alternatives"
+            if name not in tools.available or calls >= 4:
+                break
+            arguments = {"query": query, "limit": min(10 if name == "search_places" else 9, target - len(candidates))}
+            if preferences.search_area:
+                arguments["search_area"] = preferences.search_area
+            if calls:
+                arguments["excluded_place_id"] = candidates[0].place_id if candidates else "no-selected-candidate"
+                arguments["excluded_place_ids"] = [p.place_id for p in candidates]
+                if selector:
+                    try:
+                        decision = await self.interpreter.select_tool(request, intent, {
+                            "query_options": [], "alternative_options": [{"query_id": "a0", "query": query}],
+                            "requested_result_count": requested, "effective_result_limit": target,
+                            "found_result_count": len(candidates), "remaining_result_count": target-len(candidates),
+                            "previous_tool_results": tools.state.observations[-2:],
+                        }, tools.discovered, ["find_alternatives"])
+                        if not isinstance(decision, AgentToolDecision):
+                            raise ValueError("invalid_decision_type")
+                        if decision.done and calls == 1:
+                            raise ValueError("premature_done")
+                        if not decision.done:
+                            parsed = AgentAlternativeArguments.model_validate(decision.arguments)
+                            if decision.tool_name != "find_alternatives" or parsed.query_id != "a0" or parsed.query or parsed.near or parsed.excluded_place_id:
+                                raise ValueError("alternative_not_allowed")
+                        tools.state.trace.decisions.append(AgentDecisionTrace(tool_name=decision.tool_name, reason=_safe_trace_text(decision.reason, max_length=240), done=decision.done))
+                        tools.state.trace.selector_status = "done" if decision.done else "active"
+                        if decision.done:
+                            break
+                    except (LLMError, ValueError, ValidationError) as error:
+                        if not isinstance(error, LLMError):
+                            tools.state.trace.decisions.append(AgentDecisionTrace(status="rejected", rejection_code="invalid_listing_decision", tool_name="find_alternatives", reason="Listeleme kararı güvenli alternatif sözleşmesine uymadı.", done=False))
+                        tools.state.trace.selector_status = "fallback"
+                        tools.state.trace.selector_fallback_reason = error.code if isinstance(error, LLMError) else "invalid_decision"
+                else:
+                    tools.state.trace.selector_status = "fallback"
+                    tools.state.trace.selector_fallback_reason = "selector_unavailable"
+            tools.state.agent_steps += 1
+            calls += 1
+            try:
+                found = await tools.call(name, arguments, AlternativeMatches if calls > 1 else PlaceMatches)
+            except ToolUnavailable:
+                if candidates:
+                    notices.append("Alternatif arama servisine ulaşılamadı; eldeki uygun adaylar korundu.")
+                    break
+                raise
+            eligible = [p for p in found.candidates if _allowed_candidate(p, preferences)
+                        and (not preferences.search_area or same_region(p, preferences.search_area))]
+            tools.state.trace.searches.append(SearchTrace(tool_name=name, query=_safe_trace_text(query), candidate_count=len(found.candidates), eligible_candidate_count=len(eligible), status="succeeded"))
+            before = len(candidates)
+            for candidate in eligible:
+                if len(candidates) >= target:
+                    break
+                if not any(_same_place(candidate, other) for other in candidates):
+                    candidates.append(candidate)
+            notices.extend(found.notices if isinstance(found, PlaceMatches) else [])
+            if calls > 1 and len(candidates) == before:
+                break
+        context = intent.search_context
+        if context.requested_features:
+            notices.append("İstenen özellikler henüz doğrulanmadı: " + ", ".join(context.requested_features) + ".")
+        if context.transit_line:
+            notices.append("İstenen ulaşım hattına veya istasyona yakınlık doğrulanmadı; toplu taşıma güzergâhı hesaplanmadı.")
+        if context.usage_duration_minutes or context.activity:
+            notices.append("İstenen kullanım/çalışma süresi ve mekânda uzun süre kalabilme uygunluğu doğrulanmadı; bu süre gezi bütçesi değildir.")
+        if requested > target:
+            notices.append(f"Tek listede en fazla {MAX_LIST_RESULTS} öneri gösterilir; {requested} isteği bu sınırla değerlendirildi.")
+        missing = max(0, requested-len(candidates))
+        reasons = []
+        if len(candidates) < target:
+            reasons.append("Belirtilen bölge ve kategoride sağlayıcıların sunduğu benzersiz uygun adaylar hedefe yetmedi; coğrafi sınır genişletilmedi.")
+        message = f"{len(candidates)}/{requested} mekân adayı bulundu."
+        if context.requested_features or context.activity:
+            message += " İstenen özelliklerin doğrulama notlarını kontrol et."
+        return PlanResult(kind="locations", message=message, candidates=candidates,
+                          preferences=preferences, requested_result_count=requested,
+                          effective_result_limit=target, missing_result_count=missing,
+                          shortfall_reasons=reasons, assumptions=list(dict.fromkeys([*notices, *reasons])))
 
     async def _plan(
         self,

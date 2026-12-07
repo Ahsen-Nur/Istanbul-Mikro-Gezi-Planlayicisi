@@ -437,3 +437,75 @@ test('ilgisiz özellik isteği çalışma uyarılarını etkinleştirmez', async
   await expect(page.getByText('İstenen özellikler henüz doğrulanmadı: ücretsiz giriş.', { exact: true })).toBeVisible()
   await expect(page.getByText(/Priz, Wi-Fi ve bilgisayarla çalışma imkânı doğrulanmadı/)).toHaveCount(0)
 })
+
+test('öneri hedefi, mekân favorisi ve liste yenilemeden sonra korunur', async ({ page }) => {
+  const library = { ...place('library-one', 'Kontrollü Kütüphane', 28.96, 41.01), categories: ['library'] }
+  const listing = { ...base, kind: 'locations', plan_id: 'list-one', message: '1/7 mekân adayı bulundu.',
+    requested_result_count: 7, effective_result_limit: 7, missing_result_count: 6,
+    candidates: [library], preferences: { search_area: 'Fatih' },
+    assumptions: ['Bölge genişletilmedi; uygun adaylar hedefe yetmedi.'] }
+  await page.route('**/api/v1/plans', route => route.fulfill({ json: listing }))
+  await page.goto('/')
+  await page.getByLabel('Nasıl bir gezi istiyorsun?').fill("Fatih'te yedi kütüphane öner.")
+  await page.getByRole('button', { name: 'Gezi planı oluştur', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Mekân önerileri', exact: true })).toBeVisible()
+  await expect(page.getByText('1/7 öneri · 6 eksik', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Kontrollü Kütüphane mekân favorisine ekle', exact: true }).click()
+  await page.getByRole('button', { name: 'Listeyi kaydet', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Liste kaydedildi', exact: true })).toBeDisabled()
+  await page.reload()
+  const savedPlaces = page.getByRole('region', { name: 'Favori mekânlar', exact: true })
+  const savedLists = page.getByRole('region', { name: 'Kaydedilen öneri listeleri', exact: true })
+  await expect(savedPlaces.locator('.favorite-open')).toHaveCount(1)
+  await savedPlaces.locator('.favorite-open').click()
+  await expect(page.locator('.leaflet-marker-icon')).toHaveCount(1)
+  await expect(page.getByRole('list', { name: 'Mekân adayları' })).toContainText(library.name)
+  await savedLists.locator('.favorite-open').click()
+  await expect(page.getByText('1/7 öneri · 6 eksik', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Liste kaydedildi', exact: true })).toBeDisabled()
+  const stored = await page.evaluate(() => ({
+    places: JSON.parse(localStorage.getItem('istanbul-mikro-gezi:places') ?? '[]'),
+    lists: JSON.parse(localStorage.getItem('istanbul-mikro-gezi:lists') ?? '[]'),
+  }))
+  expect(stored.places[0].place.coordinate).toEqual(library.coordinate)
+  expect(stored.places[0].place.source).toEqual(library.source)
+  expect(stored.lists[0].filters.search_area).toBe('Fatih')
+  await page.getByRole('button', { name: 'Kontrollü Kütüphane mekân favorisinden çıkar', exact: true }).click()
+  await expect(savedPlaces.locator('.favorite-open')).toHaveCount(0)
+  await savedLists.locator('.favorite-remove').click()
+  await expect(savedLists.locator('.favorite-open')).toHaveCount(0)
+})
+
+test('aynı mekân ve tekrar üretilen aynı liste çoğaltılmaz; rota favorisi korunur', async ({ page }) => {
+  const cafe = { ...firstPlace, categories: ['cafe'] }
+  let serial = 0
+  await page.route('**/api/v1/plans', route => route.fulfill({ json: {
+    ...base, kind: 'locations', plan_id: `listing-${++serial}`, candidates: [cafe], requested_result_count: 1,
+  } }))
+  await page.goto('/')
+  await page.evaluate(value => localStorage.setItem('istanbul-mikro-gezi:favorites', JSON.stringify(value)), [{ id: 'legacy-route', title: 'Eski rota', count: 3 }])
+  await page.reload()
+  for (let i = 0; i < 2; i += 1) {
+    await page.getByLabel('Nasıl bir gezi istiyorsun?').fill('Bir kafe öner.')
+    await page.getByRole('button', { name: 'Gezi planı oluştur', exact: true }).click()
+    if (i === 0) {
+      await page.getByRole('button', { name: 'Moda Sahili mekân favorisine ekle', exact: true }).click()
+      await page.getByRole('button', { name: 'Listeyi kaydet', exact: true }).click()
+    }
+    await expect(page.getByRole('region', { name: 'Favori mekânlar', exact: true }).locator('.favorite-open')).toHaveCount(1)
+    await expect(page.getByRole('region', { name: 'Kaydedilen öneri listeleri', exact: true }).locator('.favorite-open')).toHaveCount(1)
+    await expect(page.getByRole('button', { name: 'Liste kaydedildi', exact: true })).toBeDisabled()
+  }
+  await expect(page.locator('#rotalarim .favorite-open')).toContainText('Eski rota')
+})
+
+test('tarayıcı kaydı başarısızsa yanlış kaydedildi bildirimi verilmez', async ({ page }) => {
+  await page.route('**/api/v1/plans', route => route.fulfill({ json: { ...base, kind: 'locations', candidates: [firstPlace] } }))
+  await page.goto('/')
+  await page.getByLabel('Nasıl bir gezi istiyorsun?').fill('Bir kafe öner.')
+  await page.getByRole('button', { name: 'Gezi planı oluştur', exact: true }).click()
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('Controlled quota error') } })
+  await page.getByRole('button', { name: 'Listeyi kaydet', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('mevcut kayıtlar korundu')
+  await expect(page.getByRole('button', { name: 'Listeyi kaydet', exact: true })).toBeEnabled()
+})

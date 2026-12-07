@@ -69,6 +69,7 @@ class Intent(BaseModel):
     queries: Annotated[list[Query], Field(max_length=8)] = Field(default_factory=list)
     preferences: TripPreferences = Field(default_factory=TripPreferences)
     search_context: VenueSearchContext = Field(default_factory=VenueSearchContext)
+    requested_result_count: Annotated[int, Field(ge=1, le=1000000)] = 5
 
 
 class AgentToolDecision(BaseModel):
@@ -131,6 +132,9 @@ class PlanResult(BaseModel):
     ending_route: Route | None = None
     clarification_field: Literal["start_location", "end_location", "search_area"] | None = None
     candidates: list[PlaceCandidate] = Field(default_factory=list)
+    requested_result_count: int | None = None
+    effective_result_limit: int | None = None
+    missing_result_count: int = 0
     stops: list[ScheduledStop] = Field(default_factory=list)
     validation: ItineraryCheck | None = None
     estimated_duration_minutes: int | None = None

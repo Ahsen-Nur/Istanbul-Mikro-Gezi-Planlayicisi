@@ -229,3 +229,6 @@ textarea::placeholder, input::placeholder { color: #68716b; opacity: 1; }
   .inspiration-grid { grid-template-columns: 1fr; }
   .inspiration-card { min-height: 145px; }
 }
+
+.place-favorite { margin: 5px 0 10px 42px; display: inline-flex; align-items: center; gap: 6px; }
+.result-count { color: var(--accent); font-weight: 650; margin: 8px 0; }

@@ -793,7 +793,9 @@ class PlannerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([call.tool_name for call in state.calls].count("get_route"), 4)
 
     async def test_search_uses_one_tool(self):
-        result, state = await self.run_plan("search", ["park"])
+        model = AsyncMock()
+        model.interpret.return_value = Intent(action="search", queries=["park"], requested_result_count=1)
+        result, state = await self.run_plan("search", ["park"], interpreter=model)
         self.assertEqual(result.kind, "locations")
         self.assertEqual([call.tool_name for call in state.calls], ["search_places"])
 
@@ -921,6 +923,7 @@ class APITest(unittest.TestCase):
         llm.interpret.side_effect = [
             Intent(action="plan", queries=["park", "bahçe"]),
             Intent(action="plan", queries=["replan"], preferences={"preferred_categories": ["museum"]}),
+            Intent(action="search", queries=["park"], requested_result_count=1),
         ]
         app.dependency_overrides[get_planner] = lambda: Planner(llm)
         self.addCleanup(app.dependency_overrides.clear)
@@ -946,3 +949,10 @@ class APITest(unittest.TestCase):
             self.assertEqual(trace.json()["trace"]["plan_status"], revision["status"])
             self.assertEqual(trace.json()["trace"]["goal_met"], revision["status"] == "ready")
             self.assertEqual(http.get(f"/api/v1/plans/{uuid4()}").json()["error"]["code"], "plan_not_found")
+            listing_response = http.post('/api/v1/plans', json={'message': 'Bir park öner.'})
+            self.assertEqual(listing_response.status_code, 200)
+            listing = listing_response.json()
+            self.assertEqual(listing['kind'], 'locations')
+            self.assertEqual(listing['requested_result_count'], 1)
+            self.assertEqual(http.get(f"/api/v1/plans/{listing['plan_id']}").json(), listing)
+            self.assertEqual(listing['candidates'][0]['coordinate'], http.get(f"/api/v1/plans/{listing['plan_id']}").json()['candidates'][0]['coordinate'])

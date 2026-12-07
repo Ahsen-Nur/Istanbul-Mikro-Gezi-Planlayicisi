@@ -1,6 +1,6 @@
 # Beş dakikalık teknik demo kontrolü
 
-Aşama 08 güncel ölçümleri: [altı canlı senaryo ve otomatik test kanıtı](validation/stage08-results.json). Üsküdar/Kadıköy kütüphane listesi tek araçlı; Üsküdar tarih/kültür isteği ara sonuçlara göre üç kabul edilen Gemini kararıyla çok araçlı örnektir. Bilinmeyen saatler ve geçici sağlayıcı hataları demoda açıkça belirtilmelidir.
+Aşama 09 güncel ölçümleri: [sekiz canlı senaryo, tarayıcı kontrolleri ve 121/18 otomatik test kanıtı](validation/stage09-results.json) ile [Aşama 09 entegrasyon özeti](integration-validation.md#aşama-09-doğrulaması). Fatih 5 ve 7 kütüphane listelemeleri birer `search_places` çağrısıyla; Kadıköy sahil+kafe gezisi 6 MCP aracının tamamı ve 3 kabul edilen Gemini dinamik kararıyla (`search_places` → `search_places` → `find_alternatives`); sosyal tesis ve hastane istekleri ise araçsız kapsam açıklamasıyla doğrulanmıştır. Önceki Aşama 08 ölçümleri [stage08-results.json](validation/stage08-results.json) içinde korunur. Bilinmeyen saatler ve geçici sağlayıcı hataları demoda açıkça belirtilmelidir.
 
 Bu belge kısa demo girdileri ve operatör kontrol listesidir; akademik rapor veya slayt değildir. Nihai `gemini-3.5-flash-lite` canlı ölçümleri [teslim denetimi](technical-delivery-audit.md) ve [nihai teslim kanıtında](validation/final-delivery-results.json) bulunur. Yeni canlı çalışmanın süre, araç sırası ve adayları aynı olmak zorunda değildir.
 

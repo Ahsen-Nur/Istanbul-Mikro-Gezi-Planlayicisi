@@ -43,6 +43,10 @@ ALIASES = {
 
 def categories_for(query: str) -> list[str]:
     term = normalize(query)
+    # District names (e.g. Bahçelievler) are geography, not category tokens.
+    from .geography import districts_in
+    for district in districts_in(query):
+        term = term.replace(normalize(district), "")
     kinds = [kind for kind, words in ALIASES.items() if any(word in term for word in words)]
     if 'kultur' in term and 'kulturmerkez' not in term:
         for cultural_kind in ('museum', 'historic', 'gallery', 'worship'):

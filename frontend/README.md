@@ -27,4 +27,4 @@ npm test
 
 Playwright, tarayıcı akışlarında sabit API yanıtları kullanır. Uygulamada demo veri kaynağı yoktur.
 
-Favoriye eklenen rotaların listesi bu tarayıcıda saklanır. Bir favori açıldığında plan, kimliğiyle FastAPI’den yeniden getirilir.
+Favoriye eklenen rotalar (`istanbul-mikro-gezi:favorites`), tekil mekânlar (`istanbul-mikro-gezi:places`) ve kaydedilen öneri listeleri (`istanbul-mikro-gezi:lists`) bu tarayıcıda ayrı anahtarlarla saklanır. Bir rota favorisi açıldığında plan kimliğiyle FastAPI’den yeniden getirilir; kaydedilen tekil mekânlar ve öneri listeleri ise yerel anlık görüntüden harita üzerinde açılır.

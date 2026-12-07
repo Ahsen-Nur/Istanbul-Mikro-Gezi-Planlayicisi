@@ -54,3 +54,18 @@ Geliştirme API’si yerelde çalışır. Kaydedilmiş sonuçlar UUID ile açıl
 `AgentRun.status=succeeded`, çalışmanın kullanılabilir bir sonuç ürettiğini belirtir; `partial` planlar da bu durumda olabilir. `trace.plan_status` planın `ready`, `partial` veya `failed` durumunu taşır. `trace.goal_met` yalnızca `ready` planlarda `true`, diğer planlarda `false`, mekân listelemede `null` olur. Eski izlerde yeni alanlar bulunmayabilir.
 
 `trace.decisions[].status` kabul ve reddi `accepted` / `rejected` olarak ayırır; `reason` kısa gerekçedir. `rejection_code` ve `validation_errors` güvenli tanılardır. İzinli sorgular `q0` / `a0` kimlikleriyle seçilir; ilçe ve hariç tutulan durakları Planner güvenilir state'den tamamlar. Karar izleri ve araç sonuç özetleri mevcut arayüzde Planlama araçları bölümünde görünür.
+
+
+## Aşama 09 listeleme hedefi ve kalıcılık
+
+`POST /api/v1/plans` değişmeyen `message`/`preferences` isteğini alır. İç LLM `Intent.requested_result_count` (varsayılan 5), `target_stop_count` alanından ayrıdır. Doğal dilde rakam/yazı sayıları yorumlanır; kategoriye bitişik açık sayı Planner tarafından da korunur. `kind=locations` sonucuna geriye uyumlu alanlar eklendi:
+
+- `requested_result_count`: kullanıcının istediği öneri sayısı.
+- `effective_result_limit`: en fazla 20 ile sınırlandırılmış hedef.
+- `missing_result_count`: istenen sayıya göre eksik aday sayısı.
+- `preferences`: uygulanan bölge/kategori ve mevcut tercihler.
+- `shortfall_reasons` ve `assumptions`: aday yetersizliği, limit ve doğrulanamayan özellikler.
+
+Örnek: `requested_result_count=7`, `effective_result_limit=7`, 5 aday ve `missing_result_count=2` sonucu “5/7” olarak gösterilir. HTTP200 ve başarılı MCP çağrısı hedefin karşılandığını kanıtlamaz. Listelemeye gezi planı `ready` durumu atanmaz; `status=null`, duraklar boştur. Liste sonucu mevcut JSON snapshot ile PostgreSQL'e kaydedilir ve `GET /api/v1/plans/{id}` üzerinden aynı kaynak kimlikleri/koordinatlarıyla okunur. Rota revizyon ucu yalnızca `kind=plan` için kalır.
+
+Mekân ve liste favori yönetimi mevcut rota favorileri gibi tarayıcıda yapılır; yeni REST/MCP aracı eklenmedi. Mekân tekilleştirme kaynak `place_id` ile, liste tekilleştirme normalize istek + filtreler + sıralamadan bağımsız aday kimlikleri ile yapılır. Kaydedilen listeler hem yerel snapshot hem mevcut PostgreSQL plan kimliğini korur; açılış yerel snapshot kullanır ve yeni arama/rota çağrısı üretmez.

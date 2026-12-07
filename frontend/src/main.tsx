@@ -10,6 +10,7 @@ import PlanForm from './PlanForm'
 import { hasWorkspacePrompt, resultRequestsWorkspace, PlanNotes, PlanTotals, StopList, ToolActivity } from './PlanDetails'
 import RouteMap from './RouteMap'
 import InspirationGrid from './InspirationGrid'
+import SavedPlaces, { readPlaces, readLists, listSignature, placeResult, PLACE_KEY, LIST_KEY, type SavedPlace, type SavedList } from './SavedPlaces'
 
 const NO_STOPS: Stop[] = []
 const NO_CANDIDATES: Candidate[] = []
@@ -19,6 +20,8 @@ function App() {
   const [clarification, setClarification] = useState<PlanResult | null>(null)
   const [pending, setPending] = useState<'plan' | 'revision' | 'favorite' | null>(null)
   const [favorites, setFavorites] = useState(readFavorites)
+  const [places, setPlaces] = useState(readPlaces)
+  const [lists, setLists] = useState(readLists)
   const [error, setError] = useState<ApiError | null>(null)
   const [selected, setSelected] = useState<number | null>(null)
   const [feedback, setFeedback] = useState('')
@@ -137,6 +140,30 @@ function App() {
     updateFavorites([entry, ...favorites])
   }
 
+  function saveCollection<T>(key: string, next: T[], setter: (items: T[]) => void) {
+    try { localStorage.setItem(key, JSON.stringify(next)); setter(next) }
+    catch { setError(new ApiError('Tarayıcı kaydı saklayamadı; mevcut kayıtlar korundu.')) }
+  }
+
+  function togglePlace(candidate: Candidate) {
+    const exists = places.some(item => item.id === candidate.place_id)
+    saveCollection(PLACE_KEY, exists ? places.filter(item => item.id !== candidate.place_id)
+      : [{ id: candidate.place_id, place: candidate, workspaceRequested }, ...places], setPlaces)
+  }
+
+  function saveList() {
+    if (result?.kind !== 'locations' || !result.candidates.length) return
+    const signature = listSignature(result, activePrompt)
+    if (lists.some(item => item.signature === signature)) return
+    const entry: SavedList = { id: result.plan_id ?? crypto.randomUUID(), signature,
+      title: activePrompt || result.message, request: activePrompt, filters: result.preferences ?? null, result }
+    saveCollection(LIST_KEY, [entry, ...lists], setLists)
+  }
+
+  function openSaved(response: PlanResult, prompt: string) {
+    setResult(response); setActivePrompt(prompt); setSelected(null); setClarification(null); setError(null); setFeedback('')
+  }
+
   function submitPlan(message: string, preferences: Preferences) {
     request.current = { message, preferences }
     setActivePrompt([message, ...(preferences.preferred_categories ?? []), ...(preferences.required_categories ?? [])].join(' '))
@@ -213,11 +240,16 @@ function App() {
             <PlanForm disabled={pending !== null} onPlan={submitPlan} />
             <FavoriteRoutes favorites={favorites} activeId={result?.plan_id ?? null} disabled={pending !== null}
               onOpen={(id) => { setActivePrompt(''); void run('favorite', () => getPlan(id)) }} onRemove={removeFavorite} />
+            <SavedPlaces places={places} lists={lists} disabled={pending !== null}
+              onPlace={item => openSaved(placeResult(item.place, item.workspaceRequested), item.workspaceRequested ? 'bilgisayarla çalışma' : '')}
+              onList={item => openSaved(item.result, item.request)}
+              removePlace={id => saveCollection(PLACE_KEY, places.filter(item => item.id !== id), setPlaces)}
+              removeList={id => saveCollection(LIST_KEY, lists.filter(item => item.id !== id), setLists)} />
           </div>
           <section className="panel results-panel" id="rota" ref={resultSection} aria-labelledby="route-title" aria-busy={pending !== null}>
             <div className="section-heading">
               <span className="heading-icon"><MapIcon size={21} /></span>
-              <div><h2 id="route-title">Gezi rotası</h2><p>Durakların ve haritan bir arada.</p></div>
+              <div><h2 id="route-title">{result?.kind === 'locations' ? 'Mekân önerileri' : 'Gezi rotası'}</h2><p>{result?.kind === 'locations' ? 'Mekânlar ve konumları bir arada.' : 'Durakların ve haritan bir arada.'}</p></div>
               {status && <span className={`result-status ${status}`}>{statusLabel}</span>}
             </div>
             {pending && <div className="notice loading" role="status"><span className="spinner" />
@@ -250,6 +282,12 @@ function App() {
             </div>}
             {result && <div className={`result-message ${status === 'failed' ? 'failed' : ''}`} role="status">{result.message}</div>}
             {result && <PlanTotals result={result} />}
+            {result?.kind === 'locations' && <>
+              {result.requested_result_count != null && <p className="result-count">{candidates.length}/{result.requested_result_count} öneri · {result.missing_result_count ?? 0} eksik</p>}
+              {candidates.length > 0 && <button type="button" className="outline favorite-action" disabled={pending !== null || lists.some(item => item.signature === listSignature(result, activePrompt))} onClick={saveList}>
+                {lists.some(item => item.signature === listSignature(result, activePrompt)) ? 'Liste kaydedildi' : 'Listeyi kaydet'}
+              </button>}
+            </>}
             {result?.kind === 'plan' && result.plan_id && stops.length > 0 && (
               <button type="button" className="outline favorite-action" disabled={pending !== null}
                 aria-pressed={isFavorite} onClick={toggleFavorite}>
@@ -276,6 +314,12 @@ function App() {
                     <span className="stop-index">{index + 1}</span><span className="stop-body">
                       <strong>{candidate.name}</strong><span className="stop-address">{candidate.address_label}</span>
                     </span>
+                  </button>
+                  <button type="button" className="outline place-favorite" disabled={pending !== null}
+                    aria-label={`${candidate.name} ${places.some(item => item.id === candidate.place_id) ? 'mekân favorisinden çıkar' : 'mekân favorisine ekle'}`}
+                    aria-pressed={places.some(item => item.id === candidate.place_id)} onClick={() => togglePlace(candidate)}>
+                    <Heart size={16} fill={places.some(item => item.id === candidate.place_id) ? 'currentColor' : 'none'} />
+                    {places.some(item => item.id === candidate.place_id) ? 'Kaydedildi' : 'Mekânı kaydet'}
                   </button>
                 </li>)}
               </ol>

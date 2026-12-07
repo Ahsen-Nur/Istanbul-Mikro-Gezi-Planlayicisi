@@ -68,6 +68,9 @@ export interface PlanResult {
   run_id: string | null
   status: 'ready' | 'partial' | 'failed' | null
   preferences?: Preferences | null
+  requested_result_count?: number | null
+  effective_result_limit?: number | null
+  missing_result_count?: number
   requested_stop_count?: number | null
   missing_stop_count?: number
   shortfall_reasons?: string[]

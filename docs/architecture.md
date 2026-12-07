@@ -31,3 +31,12 @@ Doğrulanmamış mekân bilgisi ile planlama tahmini ayrı kavramlardır. Saat v
 - **Yerel çalışma.** Vite `/api` trafiğini FastAPI’ye yönlendirir. Kimlik doğrulama olmadığı için bu yapı yerel demo içindir.
 
 [API sözleşmesi](api-spec.md) · [Veri modeli](data-model.md) · [Doğrulama senaryoları](demo.md)
+
+
+## Aşama 09: listeleme döngüsü ve kayıt türleri
+
+Tek araçla yeterli olan listeleme ilk `search_places` sonucu ile biter. Yetersiz sonuçta keşfedilen `find_alternatives` şeması, güvenli `a0` sorgu kimliği, bulunan/hedef sayıları ve önceki araç gözlemleri Gemini'ye sunulur. Planner bölgeyi, kategoriyi, hariç tutulan kaynak kimliklerini ve kalan sayıyı güvenilir state'den tamamlar. Erken `done` ve izin dışı argümanlar reddedilir; LLM hatasında mevcut sınırlı fallback devam eder. Tek listede en fazla 20 aday, en fazla 4 keşif çağrısı ve 3 LLM kararı vardır; dıştaki 90 saniye, 50 MCP çağrısı ve 16 agent adımı sınırları korunur. Yeni benzersiz aday gelmeyince döngü biter. Her gerçek MCP çağrısı ve kabul/red kararı trace'e kaydedilir.
+
+Kategori sözlüğü bölge adlarından ayrılır: Bahçelievler'deki “bahçe” park isteği değildir. Açık kategori odağı Planner filtrelerinde ve rota doğrulamasında korunur. Kültürel geniş temalar farklı kültürel türleri değerlendirmeye devam eder. Desteklenmeyen sosyal tesis/sağlık/akaryakıt talepleri turistik kategoriye dönüştürülmez.
+
+Kalıcılık yapısı değişmedi: `Plan.result` JSON snapshot liste hedefini, filtreleri ve adayları içerir; AgentRun/ToolCall izleri aynı tablolardadır. Tarayıcıdaki eski `istanbul-mikro-gezi:favorites` anahtarı korunur. Tekil mekânlar `istanbul-mikro-gezi:places`, listeler `istanbul-mikro-gezi:lists` anahtarında ayrı saklanır. Kaydetme başarısızsa in-memory başarı gösterilmez. Yeni tablo, migration, framework veya harici servis eklenmedi.

@@ -108,3 +108,28 @@ Priz/Wi-Fi/laptop alanları ilgili mekân türünde veya açık kullanıcı iste
 Altı ayrı canlı istekte Gemini, MCP, gerçek keşif/rota servisleri ve PostgreSQL kullanıldı. Üsküdar/Kadıköy kütüphaneleri üçer aday ve birer MCP çağrısıyla döndü. Tarih/kültür 5/5; katı tarihî gezi 3/3; sahil/kafe 3/3 ve 115 dakika üretti. Üç plan da yalnızca bilinmeyen saatler nedeniyle `partial` kaldı. Tarih/kültür izinde üç kabul edilen Gemini kararı farklı kültürel aramalara yöneldi; Sultanahmet'te iki karar kabul edildi. Sahil/kafe izinde ilk karar kabul edildi, sonraki LLM erişim hatasında sınırlı fallback kullanıldı. Bu durum tam LLM başarısı olarak sunulmaz.
 
 Ek gerçek tarayıcı kontrolünde Sultanahmet planının üç kartında çalışma alanları gizli, erişilebilirlik/saat/ücret bilgileri görünürdü. Favoriye kaydetme → sayfa yenileme → DB'den planı tekrar açma başarılıydı. Favori kaldırma, revizyon ve açık çalışma isteğinin korunması 15 testlik kontrollü Playwright paketinde ayrıca doğrulandı. Ham loglar, build çıktıları ve ortam dosyaları kaynak paketine eklenmedi.
+
+
+## Aşama 09 doğrulaması
+
+[Güncel kanıt](validation/stage09-results.json): 121 benzersiz backend testi (120 varsayılan + ayrıca geçen 1 gerçek PostgreSQL), 18 Playwright, TypeScript ve production build başarılı. Önceki 113/15 sonuçları tarihseldir; güncel toplama eklenmez. PostgreSQL testi plan/revizyon yanında liste hedefi ve aday snapshot'ının kaydedilip aynı biçimde okunmasını doğrular; şema 0004 değişmedi.
+
+Yeni kontrollü testler gerçek MCP stdio ile 5/7 öneri, sağlayıcı çağrı limiti üstünde 20 aday birleştirme, 5/7 yetersizliğinde alternatif arama, tekrar eden havuzda sonlanma, yüksek sayı sınırı, LLM erişim/argüman hatasında güvenli fallback ve kütüphane rotası kategori filtresini kapsar. Kapsam dışı talepler ve süre/durak/öneri sayısı ayrımı ayrıca sınanır. Playwright mekân/listenin kaydı, aynı kaydın çoğalmaması, yeniden açılması, harita, kaldırma, eski rota kayıtları ve depolama hatasını kapsar. Bunlar kontrollü sağlayıcı/REST testleridir; canlı Gemini kanıtı değildir.
+
+
+Aşama 09 canlı turu (`gemini-3.5-flash-lite`; mock değildir):
+
+| İstek | Sonuç | MCP çağrısı | Süre |
+| --- | --- | --- | --- |
+| Fatih beş kütüphane | 5/5 aday, rota yok | 1 | 3,69 sn |
+| Fatih yedi kütüphane | 7/7 aday, rota yok | 1 | 1,71 sn |
+| Kadıköy kütüphane rotası | İlk deneme HTTP503 `llm_timeout`; tek tekrar 3/5 kütüphane, 164 dk, partial | İlk 0; tekrar 12 | İlk 20,09 sn; tekrar 23,90 sn |
+| Bahçelievler sosyal tesis | Desteklenmeyen kategori açıklaması, park yok | 0 | 0,01 sn |
+| Üsküdar tarih/kültür | 5/5 kültürel durak, 275 dk, partial | 17 | 19,25 sn |
+| Kadıköy 2 saat, 3 durak sahil/kafe | 3/3, 115 dk, partial | 12 | 27,19 sn |
+| İstanbul hastane | Kapsam açıklaması; yeni hastane desteği yok | 0 | 0,00 sn (yuvarlandı) |
+| Fatih çalışma amaçlı kafe | 5/5 aday; çalışma olanakları doğrulanmadı | 1 | 8,40 sn |
+
+Üç planın saatleri bilinmiyor; kütüphane rotasında ayrıca iki uygun benzersiz durak eksik. Kadıköy kütüphane izinde üç kabul edilen Gemini araması, ardından aynı bölge/kategori alternatif araması var; yeni aday gelmeyince park eklenmeden duruldu. Sahil/kafe izinde Gemini sahil araması → kafe araması → üçüncü durak için `find_alternatives` kararlarını kabul ettirdi. Tüm altı MCP araç türü bu senaryoda çalıştı. Fatih 5/7 listelemesi yeterli gerçek veriyle tek çağrıda tamamlandı; 5/7 eksik liste ve 20 sonuç birleştirme senaryoları kontrollü gerçek MCP testleridir.
+
+Ek canlı tarayıcı kontrolünde 7/7 kütüphane listesi kaydedildi, tekil mekân favorilendi; ikisi de yenileme sonrası haritada açıldı, kaldırıldı ve yeniden kaydedildi. Tekrar kaydet düğmesi devre dışıydı. Önceki rota kaydı korundu. Gerçek geri bildirimle oluşturulan ayrı revizyon 3/3 tarihî durak, 99 dakika ve 120 dakika üst sınırını korudu; sunucu işlemi 7,70 saniyeydi. Yeni revizyon ayrı favori olarak kaydedilip yenileme sonrası PostgreSQL'den açıldı. Kaynak kimliği/kategori/koordinatlar saklanır; ham teknik etiketler yerine kullanıcıya Türkçe kategori adı gösterilir.

@@ -4,7 +4,7 @@
 
 **Proje durumu** · MCP sunucusu, agent, REST API ve Türkçe gezi planlama arayüzü hazır.
 
-Aşama 08 doğrulaması: **113/113 benzersiz backend testi** (izole PostgreSQL dahil), **15/15 Playwright testi**, TypeScript kontrolü ve production build başarılı. Kütüphane keşfi, bağlama duyarlı mekân bilgileri ve favori ayrımı tamamlandı. Altı canlı senaryo ve sağlayıcı sınırlılıkları [güncel teknik kanıtta](docs/validation/stage08-results.json) kayıtlıdır; kontrollü testler ile canlı servis sonuçları ayrı tutulur.
+Aşama 09 doğrulaması: **121/121 benzersiz backend testi** (izole PostgreSQL dahil), **18/18 Playwright testi**, TypeScript kontrolü ve production build başarılı. Öneri sayısı, kategori odağı, tekil mekân favorileri ve liste kaydetme tamamlandı. [Güncel teknik kanıt](docs/validation/stage09-results.json) kontrollü testler ile canlı servis sonuçlarını ayırır; [önceki Aşama 08 kaydı](docs/validation/stage08-results.json) korunur.
 
 ## Temel özellikler
 
@@ -12,12 +12,12 @@ Aşama 08 doğrulaması: **113/113 benzersiz backend testi** (izole PostgreSQL d
 - Mekân arama, adresleri koordinata dönüştürme, durakları sıralama ve rota hesaplama. Plan, ziyaret sürelerini ve kaynağı doğrulanmış çalışma saatleri ile giriş ücretlerini hesaba katar.
 - Planın süre, bütçe, açılış saati ve erişilebilirlik açısından kontrolü. Bir koşul karşılanmadığında agent alternatifleri değerlendirir ve çözülemeyen kısıtları kullanıcıya açıklar.
 - Durak sırası, tahmini süre ve mesafe, rota haritası, kullanılan varsayımlar ve doğrulanamayan bilgilerin gösterimi.
-- Planı favoriye ekleme, yeniden açma ve kullanıcı geri bildirimiyle revize etme. Favoriler kullanılan tarayıcıda saklanır.
+- Planı, tekil mekân önerilerini ve öneri listelerini ayrı ayrı kaydetme, yeniden açma ve planı kullanıcı geri bildirimiyle revize etme. Favori kayıtları kullanılan tarayıcıda saklanır.
 - MCP çağrılarının araç adı, durum, süre ve güvenle paylaşılabilir kısa sonuç özetiyle gösterimi. Modelin gizli akıl yürütmesi kaydedilmez.
 
 ## Mimari ve tasarım belgeleri
 
-React arayüzü FastAPI üzerinden agent ile iletişim kurar. Agent, yapılandırılabilir bir sağlayıcı üzerinden gerçek bir LLM kullanır ve öğrenci tarafından geliştirilen MCP sunucusuna MCP istemcisiyle bağlanır. İstemci araçları protokol üzerinden keşfeder. Özel MCP sunucusu mekân arama, konum çözümleme, mekân ayrıntısı, rota, plan doğrulama ve alternatif arama araçlarını sunuyor.
+React arayüzü FastAPI üzerinden agent ile iletişim kurar. Agent, yapılandırılabilir bir sağlayıcı üzerinden gerçek bir LLM kullanır ve öğrenci tarafından geliştirilen MCP sunucusuna MCP istemcisiyle bağlanır. İstemci araçları protokol üzerinden keşfeder. Özel MCP sunucusu altı işlevsel MCP aracını sunar: `search_places`, `geocode_location`, `get_place_details`, `get_route`, `validate_itinerary` ve `find_alternatives`.
 
 Agent, planın mevcut durumunu takip ederek gerekli araçları dinamik seçer, sonuçları değerlendirir ve gerekirse yeniden planlar. Araç gerektirmeyen istekler araç çağrısı olmadan yanıtlanır. Geçerli bir plan bulunduğunda, kullanıcıdan bilgi gerektiğinde veya deneme sınırı dolduğunda süreç sonlanır. Harici servis hatalarında varsa uygun alternatif, kısmi sonuç veya haritasız durak listesi sunulur. Eksik rota verisi kullanıcıya bildirilir.
 
@@ -102,6 +102,15 @@ Backend test komutu paket kurulumu sonrasında çalıştırılır; bağımsız �
 
 PostgreSQL entegrasyon testi ve migration kontrolleri için [backend rehberine](backend/README.md), beş dakikalık sunum için [demo akışına](docs/demo.md) bakın.
 
-Güncel kategori keşfi, HeiGIT POI yedeği, karar sözleşmesi ve doğrulama sonuçları: [teknik entegrasyon notları](docs/integration-validation.md).
+Güncel kategori keşfi, HeiGIT POI yedeği, karar sözleşmesi, Aşama 09 canlı senaryo süreleri/MCP çağrı sayıları ve dinamik araç seçimi kanıtları: [teknik entegrasyon notları](docs/integration-validation.md#aşama-09-doğrulaması) ve [Aşama 09 doğrulama kaydı](docs/validation/stage09-results.json).
 
 Nihai teknik kabul matrisi, ready/partial/failed ayrımı ve kalıcı test kanıtları: [teknik teslim denetimi](docs/technical-delivery-audit.md).
+
+
+## Desteklenen kapsam ve kaydedilen öneriler
+
+Sistem İstanbul mikro gezileri içindir. Kategori keşfi: **kafe, kütüphane, park/bahçe, müze, tarihî yapı/anıt/saray, sanat galerisi/kültür merkezi, sahil, ibadet yeri ve manzara noktası**. Geniş tarih/kültür teması uyumlu türleri birlikte değerlendirir. Açık kategori odaklı istekler ilgisiz türlerle tamamlanmaz; sahil+kafe gibi karma istekler korunur. Coğrafi bölge izinsiz genişletilmez. Sosyal tesis için güvenilir ayrı etiket eşlemesi bulunmadığından destek vaat edilmez; hastane, eczane, benzinlik, okul ve mağaza arama kapsamı dışındadır. Yeni kategori veya servis eklenmedi.
+
+Listeleme sayısı gezi durak sayısından ayrıdır: “Fatih'te yedi kütüphane öner” 7 öneri hedefler. Varsayılan 5, tek liste üst sınırı 20'dir. Tek MCP çağrısı en fazla 10 arama / 9 alternatif adayı alır; Planner gerekirse sonuçları tekilleştirerek birleştirir. Yeterli aday varsa tek araçla biter; yetersiz havuzda aynı bölge/kategoride Gemini kararı veya sınırlı fallback ile `find_alternatives` çalışır. Tekrarlanan havuzda durur. Sonuçta bulunan/istenen sayı ve eksiklik nedeni görünür; daha çok aday için ilgisiz mekân eklenmez.
+
+Favoriler üç ayrı türdür: gezi rotaları (`istanbul-mikro-gezi:favorites`), tekil mekânlar (`istanbul-mikro-gezi:places`) ve kaydedilen öneri listeleri (`istanbul-mikro-gezi:lists`). Rotalar mevcut plan kimlikleriyle, mekânlar kaynak kimliği/ad/kategori/koordinatlarıyla; listeler özgün istek, filtreler ve aday anlık görüntüsüyle tarayıcıda saklanır. Liste sonucu ve araç izi PostgreSQL'de mevcut `Plan.result` JSON kaydında kalıcıdır. Yeniden açılan liste/mekân haritada gösterilir; rota üretimi zorunlu değildir. Tarayıcı kayıtları cihazlar arasında senkronize olmaz; tarayıcı verisi silinirse favori referansları da kaybolur. Mevcut migration **0004 (`head`)**, yeni migration gerekmez. Canlı servislerde Overpass kesintisi, HeiGIT POI 2 km/10 aday sınırı, geçici `llm_timeout` ve kaynak çalışma saati eksiklikleri (`partial`) gerçek dış servis sınırlılıklarıdır; saat/ücret/çalışma imkânları kayıt anından sonra değişebilir ve bilinmeyen bilgiler doğrulanmış sayılmaz.

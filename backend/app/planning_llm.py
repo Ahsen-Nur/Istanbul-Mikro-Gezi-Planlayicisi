@@ -168,6 +168,8 @@ def _normalize_llm_intent_payload(content: str) -> dict[str, object]:
     if not isinstance(payload, dict):
         raise ValueError("Intent JSON nesnesi olmalı.")
     data = dict(payload)
+    if data.get("requested_result_count") in (None, "", 0):
+        data.pop("requested_result_count", None)
     if data.get("reply") is None:
         data.pop("reply", None)
     elif isinstance(data.get("reply"), str):
@@ -277,7 +279,7 @@ class Interpreter(Protocol):
 SYSTEM = """İstanbul mikro gezi isteğini sınıflandır. Sadece verilen Intent JSON şemasına uygun bir nesne döndür.
 action answer: selam, gezi dışı soru veya araç gerektirmeyen genel soru. Kısa Türkçe reply yaz.
 action clarify: yalnızca kapsam dışı şehir/ulaşım, bitiş saatinden sonra başlangıç saati gibi mantıksal çelişki veya planı kurmayı gerçekten engelleyen konum belirsizliği. Tek soru sor. Kısa süre bütçesi (ör. 10 dakika) veya düşük ücret bütçesi clarify nedeni değildir; action plan seçip max_total_minutes ve target_stop_count değerlerini çıkar ki uygunluğu Planner ve doğrulama aracı denetlesin.
-action search: yalnızca mekân adayları istenmiş. geocode: yalnızca adres/koordinat sorgusu. İkisi için bir query ver. search sorgusuna belirtilen İstanbul ilçe/bölgesini mutlaka ekle ve search_area alanını doldur; ayrıntılı özellikleri sonuçta uydurma.
+action search: yalnızca mekân adayları istenmiş. Öneri/listeleme sayısını requested_result_count alanına çıkar (varsayılan 5); bu sayı target_stop_count değildir. Rakam ve Türkçe yazıyla sayıları yorumla. Kütüphane rotası ise action plan olmalıdır. Hastane, eczane, benzinlik, okul, mağaza ve sosyal tesis gezi kategorisi olarak desteklenmez; bunları parka dönüştürme, kapsam açıklamasıyla answer ver. Kullanıcının açık kategori odaklı rota isteğinde yalnız o kategorilerden sorgu üret. geocode: yalnızca adres/koordinat sorgusu. İkisi için bir query ver. search sorgusuna belirtilen İstanbul ilçe/bölgesini mutlaka ekle ve search_area alanını doldur; ayrıntılı özellikleri sonuçta uydurma.
 Karmaşık mekân aramalarında search_context içinde category, geographic_region, transit_line, station, activity, requested_features ve usage_duration_minutes bileşenlerini ayır. Çalışma/oturma süresi gezi bütçesi değildir; 5-6 saat kafede çalışma isteğini max_total_minutes olarak veya çok duraklı plan olarak çıkarma. Query yalnızca kısa bölge + mekân kategorisi olsun; priz, çalışma süresi ve ulaşım hattını tek uzun sorguya yığma.
 Marmaray veya başka ulaşım hattı boyunca geniş bir bölgede kafe isteniyorsa ve somut istasyon/ilçe belirtilmemişse action clarify ile istasyon veya bölge sor. İstasyon yakınlığı ve sefer/ulaşım bilgisi doğrulanmış sayılmaz; sistemde toplu taşıma planlama servisi yok.
 Yalnızca "tarihi yapılardan oluşan", "yalnızca müze", "sadece park" gibi dışlayıcı/kesin ifadelerde preferences.required_categories içine canonical historic/museum/park/cafe/library çıkar. "Tarih ve kültür gezisi", "kültürel rota", "sahil ve kafe gezisi" gibi genel temalarda required_categories boş [] kalmalı; temaya uygun türler preferred_categories içine yazılmalı ve müze, tarihî yapı, sanat galerisi/kültür merkezi, saray/anıt gibi ayrı kısa arama sorguları üretilmelidir. Tarihi yapıdan oluşan kesin isteklerde kendiliğinden müze/galeri ekleme; ibadet yeri etiketi tek başına tarihî olmayı kanıtlamaz. Belirli semti ilçeye veya İstanbul'a genişletme. Query ve search_area kullanıcı ölçeğini korusun.

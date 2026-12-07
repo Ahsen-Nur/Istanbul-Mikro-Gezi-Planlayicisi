@@ -85,7 +85,8 @@ class QualityPlannerTest(unittest.IsolatedAsyncioTestCase):
             search_context={'category':'kafe','activity':'çalışma','usage_duration_minutes':360})
         with patch('app.planner.mcp_session',client):
             result,state=await Planner(model).run(PlanRequest(message='Kafede altı saat çalışmak istiyorum.'))
-        self.assertEqual(result.kind,'locations');self.assertEqual(len(state.calls),1)
+        self.assertEqual(result.kind,'locations');self.assertEqual([c.tool_name for c in state.calls],['search_places','find_alternatives'])
+        self.assertGreater(result.missing_result_count, 0)
         self.assertEqual(state.observations[0]['arguments']['query'],'kafe')
         self.assertTrue(any('gezi bütçesi değildir' in n for n in result.assumptions))
 
@@ -241,7 +242,7 @@ class FinalDeliveryRegressionTest(unittest.IsolatedAsyncioTestCase):
             model=AsyncMock();model.interpret.return_value=Intent(action='search',queries=[district+' kütüphane'],
                 preferences={'search_area':district},search_context={'category':'kütüphane'})
             with patch('app.planner.mcp_session',client):
-                result,state=await Planner(model).run(PlanRequest(message=district+' kütüphanelerini listele.'))
+                result,state=await Planner(model).run(PlanRequest(message=district+' dört kütüphane listele.'))
             self.assertEqual(result.kind,'locations');self.assertTrue(result.candidates)
             self.assertEqual([c.tool_name for c in state.calls],['search_places'])
             self.assertTrue(all('library' in p.categories for p in result.candidates))

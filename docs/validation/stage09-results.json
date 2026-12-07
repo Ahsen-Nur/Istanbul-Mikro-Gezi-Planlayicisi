@@ -1,0 +1,955 @@
+{
+  "stage": "09",
+  "date": "2026-12-07",
+  "reference_commit": "46e3b17a586fae3c26213f2bf72a3ea44e020fb1",
+  "delivery_branch": "codex/stage09-final-quality",
+  "model": "gemini-3.5-flash-lite",
+  "automated_tests": {
+    "backend": {
+      "unique_total": 121,
+      "default_passed": 120,
+      "default_skipped": 1,
+      "seconds": 38.284,
+      "postgres_separate_passed": 1,
+      "postgres_seconds": 1.664,
+      "unique_passed_total": 121,
+      "scope": "Controlled model/provider responses with real MCP stdio; separate real isolated PostgreSQL persistence test including listing snapshot."
+    },
+    "frontend": {
+      "passed": 18,
+      "seconds": 10.4,
+      "scope": "Chromium Playwright with controlled REST and map responses."
+    },
+    "typescript": "passed",
+    "production_build": {
+      "status": "passed",
+      "vite_seconds": 0.289
+    },
+    "migration": "0004",
+    "new_migration_required": false,
+    "alembic_check": "No new upgrade operations detected."
+  },
+  "live_external_service_cases": [
+    {
+      "case": 1,
+      "request": "Fatih'te beş kütüphane öner.",
+      "seconds": 3.69,
+      "http_status": 200,
+      "attempt": 1,
+      "kind": "locations",
+      "plan_status": null,
+      "error_code": null,
+      "plan_id": "a588bf95-571b-4242-aa18-08888a2c5789",
+      "run_id": "93fa301b-071c-4f35-ab85-8629cf198e64",
+      "requested_result_count": 5,
+      "found_result_count": 5,
+      "requested_stop_count": null,
+      "found_stop_count": 0,
+      "missing_stop_count": 0,
+      "estimated_duration_minutes": null,
+      "required_categories": [
+        "library"
+      ],
+      "tools": {
+        "search_places": 1
+      },
+      "tool_call_count": 1,
+      "decisions": [],
+      "searches": [
+        {
+          "tool_name": "search_places",
+          "query": "Fatih kütüphane",
+          "candidate_count": 5,
+          "eligible_candidate_count": 5,
+          "status": "succeeded"
+        }
+      ],
+      "selector_fallback_reason": null,
+      "validation_codes": [],
+      "shortfall_reasons": [],
+      "assumptions": [
+        "Priz, Wi-Fi ve bilgisayarla çalışma imkânı doğrulanmadı; saat, ücret ve erişilebilirlik ayrıntıları ayrıca kontrol edilmelidir.",
+        "Overpass kullanılamadığı için aynı HeiGIT sağlayıcısının POI yedeği ve ilçe doğrulaması kullanıldı."
+      ],
+      "places": [
+        {
+          "place_id": "openstreetmap:venue:relation/329099925",
+          "name": "Millet Yazma Eser Kütüphanesi",
+          "district": "Fatih",
+          "categories": [
+            "amenity=library",
+            "library"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:way/238242864",
+          "name": "Murat Molla Kütüphanesi",
+          "district": "Fatih",
+          "categories": [
+            "amenity=library",
+            "library"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:way/522510648",
+          "name": "Ragıp Paşa Kütüphanesi",
+          "district": "Fatih",
+          "categories": [
+            "amenity=library",
+            "library"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:way/309046232",
+          "name": "İBB Kadın Eserleri Kütüphanesi",
+          "district": "Fatih",
+          "categories": [
+            "amenity=library",
+            "library"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:way/110239778",
+          "name": "İBB Kütüphane Troleybüs",
+          "district": "Fatih",
+          "categories": [
+            "amenity=library",
+            "library"
+          ],
+          "source_provider": "heigit-poi"
+        }
+      ]
+    },
+    {
+      "case": 2,
+      "request": "Fatih'te yedi kütüphane öner.",
+      "seconds": 1.71,
+      "http_status": 200,
+      "attempt": 1,
+      "kind": "locations",
+      "plan_status": null,
+      "error_code": null,
+      "plan_id": "212c42c6-ab01-41cb-a574-8df4164d3c22",
+      "run_id": "e287c9c7-0df9-48d4-b61e-b7f2003e0a82",
+      "requested_result_count": 7,
+      "found_result_count": 7,
+      "requested_stop_count": null,
+      "found_stop_count": 0,
+      "missing_stop_count": 0,
+      "estimated_duration_minutes": null,
+      "required_categories": [
+        "library"
+      ],
+      "tools": {
+        "search_places": 1
+      },
+      "tool_call_count": 1,
+      "decisions": [],
+      "searches": [
+        {
+          "tool_name": "search_places",
+          "query": "Fatih kütüphane",
+          "candidate_count": 7,
+          "eligible_candidate_count": 7,
+          "status": "succeeded"
+        }
+      ],
+      "selector_fallback_reason": null,
+      "validation_codes": [],
+      "shortfall_reasons": [],
+      "assumptions": [
+        "Priz, Wi-Fi ve bilgisayarla çalışma imkânı doğrulanmadı; saat, ücret ve erişilebilirlik ayrıntıları ayrıca kontrol edilmelidir.",
+        "Overpass kullanılamadığı için aynı HeiGIT sağlayıcısının POI yedeği ve ilçe doğrulaması kullanıldı."
+      ],
+      "places": [
+        {
+          "place_id": "openstreetmap:venue:relation/329099925",
+          "name": "Millet Yazma Eser Kütüphanesi",
+          "district": "Fatih",
+          "categories": [
+            "amenity=library",
+            "library"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:way/238242864",
+          "name": "Murat Molla Kütüphanesi",
+          "district": "Fatih",
+          "categories": [
+            "amenity=library",
+            "library"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:way/522510648",
+          "name": "Ragıp Paşa Kütüphanesi",
+          "district": "Fatih",
+          "categories": [
+            "amenity=library",
+            "library"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:way/309046232",
+          "name": "İBB Kadın Eserleri Kütüphanesi",
+          "district": "Fatih",
+          "categories": [
+            "amenity=library",
+            "library"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:way/110239778",
+          "name": "İBB Kütüphane Troleybüs",
+          "district": "Fatih",
+          "categories": [
+            "amenity=library",
+            "library"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:way/110234143",
+          "name": "İstanbul Üniversitesi Merkez Kütüphanesi",
+          "district": "Fatih",
+          "categories": [
+            "amenity=library",
+            "library"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:way/110017000",
+          "name": "Hukuk Fakültesi Kütüphanesi",
+          "district": "Fatih",
+          "categories": [
+            "amenity=library",
+            "library"
+          ],
+          "source_provider": "heigit-poi"
+        }
+      ]
+    },
+    {
+      "case": 3,
+      "request": "Kadıköy'de kütüphane gezi rotası oluştur.",
+      "seconds": 20.09,
+      "http_status": 503,
+      "attempt": 1,
+      "kind": null,
+      "plan_status": null,
+      "error_code": "llm_timeout",
+      "plan_id": null,
+      "run_id": null,
+      "requested_result_count": null,
+      "found_result_count": 0,
+      "requested_stop_count": null,
+      "found_stop_count": 0,
+      "missing_stop_count": null,
+      "estimated_duration_minutes": null,
+      "required_categories": null,
+      "tools": {},
+      "tool_call_count": 0,
+      "decisions": [],
+      "searches": [],
+      "selector_fallback_reason": null,
+      "validation_codes": [],
+      "shortfall_reasons": null,
+      "assumptions": null,
+      "places": [],
+      "retry": {
+        "case": 3,
+        "request": "Kadıköy'de kütüphane gezi rotası oluştur.",
+        "seconds": 23.9,
+        "http_status": 200,
+        "attempt": 2,
+        "kind": "plan",
+        "plan_status": "partial",
+        "error_code": null,
+        "plan_id": "802a4ad5-070e-4739-8dbf-f4c6592cd2ea",
+        "run_id": "7b7215d7-4e0e-469b-9cb3-434d25230001",
+        "requested_result_count": null,
+        "found_result_count": 0,
+        "requested_stop_count": 5,
+        "found_stop_count": 3,
+        "missing_stop_count": 2,
+        "estimated_duration_minutes": 164,
+        "required_categories": [
+          "library"
+        ],
+        "tools": {
+          "geocode_location": 1,
+          "search_places": 4,
+          "find_alternatives": 1,
+          "get_place_details": 3,
+          "get_route": 2,
+          "validate_itinerary": 1
+        },
+        "tool_call_count": 12,
+        "decisions": [
+          {
+            "status": "accepted",
+            "rejection_code": null,
+            "validation_errors": [],
+            "tool_name": "search_places",
+            "reason": "Kadıköy'deki kütüphaneleri aramak için ilk sorguyu çalıştırıyorum.",
+            "done": false
+          },
+          {
+            "status": "accepted",
+            "rejection_code": null,
+            "validation_errors": [],
+            "tool_name": "search_places",
+            "reason": "Kadıköy'deki diğer kütüphane ve çalışma salonu adaylarını bulmak için arama yapılıyor.",
+            "done": false
+          },
+          {
+            "status": "accepted",
+            "rejection_code": null,
+            "validation_errors": [],
+            "tool_name": "search_places",
+            "reason": "Kadıköy halk kütüphanelerini aramak için q0 sorgusunu kullanıyoruz.",
+            "done": false
+          }
+        ],
+        "searches": [
+          {
+            "tool_name": "search_places",
+            "query": "Kadıköy kütüphane",
+            "candidate_count": 3,
+            "eligible_candidate_count": 3,
+            "status": "succeeded"
+          },
+          {
+            "tool_name": "search_places",
+            "query": "Kadıköy çalışma salonu",
+            "candidate_count": 0,
+            "eligible_candidate_count": 0,
+            "status": "succeeded"
+          },
+          {
+            "tool_name": "search_places",
+            "query": "Kadıköy halk kütüphanesi",
+            "candidate_count": 3,
+            "eligible_candidate_count": 3,
+            "status": "succeeded"
+          },
+          {
+            "tool_name": "search_places",
+            "query": "Kadıköy araştırma kütüphanesi",
+            "candidate_count": 3,
+            "eligible_candidate_count": 3,
+            "status": "succeeded"
+          },
+          {
+            "tool_name": "find_alternatives",
+            "query": "Kadıköy kütüphane",
+            "candidate_count": 0,
+            "eligible_candidate_count": 0,
+            "status": "succeeded"
+          }
+        ],
+        "selector_fallback_reason": "decision_limit",
+        "validation_codes": [
+          "hours_unknown"
+        ],
+        "shortfall_reasons": [
+          "'Kadıköy çalışma salonu' aramasında başlangıç/bitiş noktası dışında yeni bir mekân bulunamadı.",
+          "'Kadıköy kütüphane' aramasında ek, benzersiz bir durak bulunamadı.",
+          "2 ek uygun ve benzersiz durak bulunamadı; yalnızca doğrulanabilir mekân adayları gösteriliyor."
+        ],
+        "assumptions": [
+          "Rota ve ziyaret süreleri tahminidir. Giriş ücreti toplamına ulaşım ve yemek dâhil değildir.",
+          "Varsayılan başlangıç: 08.12.2026 10:00 (İstanbul).",
+          "Varsayılan rota profili: foot-walking.",
+          "Gezi ilk durakta başlar.",
+          "Kadıköy: il/ilçe bağlamı ve ek mesafe filtresi uygulandı.",
+          "Arama bölgesi Kadıköy olarak çözümlendi; başlangıç durağı ayrıca belirlenmedi.",
+          "LLM araç kararı sınırına ulaşıldı; kalan keşif adımları Planner kurallarıyla yürütüldü.",
+          "Bilinmeyen ziyaret süreleri için 30 dakika varsayıldı."
+        ],
+        "places": [
+          {
+            "place_id": "openstreetmap:venue:node/10992716787",
+            "name": "Muhtar Özkaya Halk Kütüphanesi",
+            "district": "Kadiköy",
+            "categories": [
+              "amenity=library",
+              "library"
+            ],
+            "source_provider": "heigit-poi"
+          },
+          {
+            "place_id": "openstreetmap:venue:way/804181148",
+            "name": "Kadıköy Belediyesi Akademi",
+            "district": "Kadiköy",
+            "categories": [
+              "amenity=library",
+              "library"
+            ],
+            "source_provider": "heigit-poi"
+          },
+          {
+            "place_id": "openstreetmap:venue:way/271692690",
+            "name": "Prof. Dr. Orhan Oğuz Kütüphanesi",
+            "district": "Kadiköy",
+            "categories": [
+              "amenity=library",
+              "library"
+            ],
+            "source_provider": "heigit-poi"
+          }
+        ]
+      }
+    },
+    {
+      "case": 4,
+      "request": "Bahçelievler'de sosyal tesis öner.",
+      "seconds": 0.01,
+      "http_status": 200,
+      "attempt": 1,
+      "kind": "answer",
+      "plan_status": null,
+      "error_code": null,
+      "plan_id": null,
+      "run_id": null,
+      "requested_result_count": null,
+      "found_result_count": 0,
+      "requested_stop_count": null,
+      "found_stop_count": 0,
+      "missing_stop_count": 0,
+      "estimated_duration_minutes": null,
+      "required_categories": null,
+      "tools": {},
+      "tool_call_count": 0,
+      "decisions": [],
+      "searches": [],
+      "selector_fallback_reason": null,
+      "validation_codes": [],
+      "shortfall_reasons": [],
+      "assumptions": [],
+      "places": []
+    },
+    {
+      "case": 5,
+      "request": "Üsküdar'da tarih ve kültür gezisi çiz.",
+      "seconds": 19.25,
+      "http_status": 200,
+      "attempt": 1,
+      "kind": "plan",
+      "plan_status": "partial",
+      "error_code": null,
+      "plan_id": "f4c5707e-1b2e-455f-bb5c-0d78569a0447",
+      "run_id": "24b17fd8-8f7c-4373-81f5-c2460a3f6795",
+      "requested_result_count": null,
+      "found_result_count": 0,
+      "requested_stop_count": 5,
+      "found_stop_count": 5,
+      "missing_stop_count": 0,
+      "estimated_duration_minutes": 275,
+      "required_categories": [],
+      "tools": {
+        "geocode_location": 1,
+        "search_places": 6,
+        "get_place_details": 5,
+        "get_route": 4,
+        "validate_itinerary": 1
+      },
+      "tool_call_count": 17,
+      "decisions": [
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "search_places",
+          "reason": "Üsküdar tarihi yapıları aranıyor.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "search_places",
+          "reason": "Üsküdar'da müze araması yapılıyor.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "search_places",
+          "reason": "Üsküdar'daki kültür merkezlerini arayarak gezi planına yeni duraklar ekliyoruz.",
+          "done": false
+        }
+      ],
+      "searches": [
+        {
+          "tool_name": "search_places",
+          "query": "Üsküdar tarihi yapı",
+          "candidate_count": 4,
+          "eligible_candidate_count": 4,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Üsküdar müze",
+          "candidate_count": 4,
+          "eligible_candidate_count": 4,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Üsküdar kültür merkezi",
+          "candidate_count": 2,
+          "eligible_candidate_count": 2,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Üsküdar anıt",
+          "candidate_count": 4,
+          "eligible_candidate_count": 4,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Üsküdar saray",
+          "candidate_count": 4,
+          "eligible_candidate_count": 4,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Üsküdar cami",
+          "candidate_count": 9,
+          "eligible_candidate_count": 9,
+          "status": "succeeded"
+        }
+      ],
+      "selector_fallback_reason": "decision_limit",
+      "validation_codes": [
+        "hours_unknown"
+      ],
+      "shortfall_reasons": [],
+      "assumptions": [
+        "Rota ve ziyaret süreleri tahminidir. Giriş ücreti toplamına ulaşım ve yemek dâhil değildir.",
+        "Varsayılan başlangıç: 08.12.2026 10:00 (İstanbul).",
+        "Varsayılan rota profili: foot-walking.",
+        "Gezi ilk durakta başlar.",
+        "Üsküdar: il/ilçe bağlamı ve ek mesafe filtresi uygulandı.",
+        "Arama bölgesi Üsküdar olarak çözümlendi; başlangıç durağı ayrıca belirlenmedi.",
+        "LLM araç kararı sınırına ulaşıldı; kalan keşif adımları Planner kurallarıyla yürütüldü.",
+        "Bilinmeyen ziyaret süreleri için 30 dakika varsayıldı."
+      ],
+      "places": [
+        {
+          "place_id": "openstreetmap:venue:node/6861167471",
+          "name": "Tarihi Sütun",
+          "district": "Üsküdar",
+          "categories": [
+            "historic=monument",
+            "historic",
+            "monument"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:node/6271889966",
+          "name": "Atatürk Büstü",
+          "district": "Üsküdar",
+          "categories": [
+            "historic=memorial",
+            "historic",
+            "memorial"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:way/232010656",
+          "name": "Büyük Çamlıca Şehit Onur Ayanoğlu Camii",
+          "district": "Üsküdar",
+          "categories": [
+            "amenity=place_of_worship",
+            "place_of_worship"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:node/14049168977",
+          "name": "Muhibbi Sanat",
+          "district": "Üsküdar",
+          "categories": [
+            "amenity=arts_centre",
+            "arts_centre"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:node/12997285701",
+          "name": "Museum of Turkish & Islamic Arts",
+          "district": "Üsküdar",
+          "categories": [
+            "tourism=museum",
+            "museum"
+          ],
+          "source_provider": "heigit-poi"
+        }
+      ]
+    },
+    {
+      "case": 6,
+      "request": "Kadıköy'de iki saatlik, üç duraklı sahil ve kafe gezisi planla.",
+      "seconds": 27.19,
+      "http_status": 200,
+      "attempt": 1,
+      "kind": "plan",
+      "plan_status": "partial",
+      "error_code": null,
+      "plan_id": "a08946c0-3768-4591-9011-14d484d07bf4",
+      "run_id": "0357f512-9c3e-4563-87b8-e98c92240600",
+      "requested_result_count": null,
+      "found_result_count": 0,
+      "requested_stop_count": 3,
+      "found_stop_count": 3,
+      "missing_stop_count": 0,
+      "estimated_duration_minutes": 115,
+      "required_categories": [
+        "cafe",
+        "coast"
+      ],
+      "tools": {
+        "geocode_location": 1,
+        "search_places": 2,
+        "get_route": 4,
+        "find_alternatives": 1,
+        "get_place_details": 3,
+        "validate_itinerary": 1
+      },
+      "tool_call_count": 12,
+      "decisions": [
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "search_places",
+          "reason": "Kadıköy sahilde gezilebilecek yerleri arıyoruz.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "search_places",
+          "reason": "Kadıköy kafe araması yapılıyor.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "find_alternatives",
+          "reason": "Üçüncü durak için Kadıköy kafe kategorisinden alternatifler arıyoruz.",
+          "done": false
+        }
+      ],
+      "searches": [
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy sahil",
+          "candidate_count": 1,
+          "eligible_candidate_count": 1,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy kafe",
+          "candidate_count": 7,
+          "eligible_candidate_count": 7,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "find_alternatives",
+          "query": "Kadıköy kafe",
+          "candidate_count": 6,
+          "eligible_candidate_count": 6,
+          "status": "succeeded"
+        }
+      ],
+      "selector_fallback_reason": null,
+      "validation_codes": [
+        "hours_unknown"
+      ],
+      "shortfall_reasons": [],
+      "assumptions": [
+        "Rota ve ziyaret süreleri tahminidir. Giriş ücreti toplamına ulaşım ve yemek dâhil değildir.",
+        "Varsayılan başlangıç: 08.12.2026 10:00 (İstanbul).",
+        "Varsayılan rota profili: foot-walking.",
+        "Gezi ilk durakta başlar.",
+        "Kadıköy: il/ilçe bağlamı ve ek mesafe filtresi uygulandı.",
+        "Arama bölgesi Kadıköy olarak çözümlendi; başlangıç durağı ayrıca belirlenmedi.",
+        "Bilinmeyen ziyaret süreleri için 30 dakika varsayıldı."
+      ],
+      "places": [
+        {
+          "place_id": "openstreetmap:venue:way/239932367",
+          "name": "Caddebostan Plajı",
+          "district": "Kadiköy",
+          "categories": [
+            "natural=beach",
+            "beach"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:way/235683640",
+          "name": "Beltur Caddebostan Sahil Kafe",
+          "district": "Kadiköy",
+          "categories": [
+            "amenity=cafe",
+            "cafe"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:way/810566144",
+          "name": "Les Calins Compagnie des Cafe",
+          "district": "Kadiköy",
+          "categories": [
+            "amenity=cafe",
+            "cafe"
+          ],
+          "source_provider": "heigit-poi"
+        }
+      ]
+    },
+    {
+      "case": 7,
+      "request": "İstanbul'da hastane öner.",
+      "seconds": 0.0,
+      "http_status": 200,
+      "attempt": 1,
+      "kind": "answer",
+      "plan_status": null,
+      "error_code": null,
+      "plan_id": null,
+      "run_id": null,
+      "requested_result_count": null,
+      "found_result_count": 0,
+      "requested_stop_count": null,
+      "found_stop_count": 0,
+      "missing_stop_count": 0,
+      "estimated_duration_minutes": null,
+      "required_categories": null,
+      "tools": {},
+      "tool_call_count": 0,
+      "decisions": [],
+      "searches": [],
+      "selector_fallback_reason": null,
+      "validation_codes": [],
+      "shortfall_reasons": [],
+      "assumptions": [],
+      "places": []
+    },
+    {
+      "case": 8,
+      "request": "Fatih'te bilgisayarımla çalışabileceğim kafeleri listele.",
+      "seconds": 8.4,
+      "http_status": 200,
+      "attempt": 1,
+      "kind": "locations",
+      "plan_status": null,
+      "error_code": null,
+      "plan_id": "b7756bd8-b14e-45f6-aad3-07cb7c052c86",
+      "run_id": "b2c44cfa-c9bd-4744-8237-ab5ac2589e6c",
+      "requested_result_count": 5,
+      "found_result_count": 5,
+      "requested_stop_count": null,
+      "found_stop_count": 0,
+      "missing_stop_count": 0,
+      "estimated_duration_minutes": null,
+      "required_categories": [
+        "cafe"
+      ],
+      "tools": {
+        "search_places": 1
+      },
+      "tool_call_count": 1,
+      "decisions": [],
+      "searches": [
+        {
+          "tool_name": "search_places",
+          "query": "Fatih kafe",
+          "candidate_count": 5,
+          "eligible_candidate_count": 5,
+          "status": "succeeded"
+        }
+      ],
+      "selector_fallback_reason": null,
+      "validation_codes": [],
+      "shortfall_reasons": [],
+      "assumptions": [
+        "Priz, Wi-Fi ve bilgisayarla çalışma imkânı doğrulanmadı; saat, ücret ve erişilebilirlik ayrıntıları ayrıca kontrol edilmelidir.",
+        "Overpass kullanılamadığı için aynı HeiGIT sağlayıcısının POI yedeği ve ilçe doğrulaması kullanıldı.",
+        "İstenen özellikler henüz doğrulanmadı: bilgisayar.",
+        "İstenen kullanım/çalışma süresi ve mekânda uzun süre kalabilme uygunluğu doğrulanmadı; bu süre gezi bütçesi değildir."
+      ],
+      "places": [
+        {
+          "place_id": "openstreetmap:venue:node/2113030155",
+          "name": "Starbucks",
+          "district": "Fatih",
+          "categories": [
+            "amenity=cafe",
+            "cafe"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:node/3498778674",
+          "name": "Eylül Cafe",
+          "district": "Fatih",
+          "categories": [
+            "amenity=cafe",
+            "cafe"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:way/110314225",
+          "name": "Türkistan Kültür Evi - Kitap & Kahve",
+          "district": "Fatih",
+          "categories": [
+            "amenity=cafe",
+            "cafe"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:way/342979928",
+          "name": "Espresso House",
+          "district": "Fatih",
+          "categories": [
+            "amenity=cafe",
+            "cafe"
+          ],
+          "source_provider": "heigit-poi"
+        },
+        {
+          "place_id": "openstreetmap:venue:way/1332155138",
+          "name": "Ilter's Coffee",
+          "district": "Fatih",
+          "categories": [
+            "amenity=cafe",
+            "cafe"
+          ],
+          "source_provider": "heigit-poi"
+        }
+      ]
+    }
+  ],
+  "controlled_shortfall_evidence": {
+    "test": "test_shortfall_repeated_pool_terminates_with_honest_count",
+    "requested": 7,
+    "found": 5,
+    "missing": 2,
+    "tools": [
+      "search_places",
+      "find_alternatives"
+    ],
+    "accepted_model_decision": true,
+    "model_is_controlled": true,
+    "protocol": "real MCP stdio",
+    "stop_reason": "Alternative pool has no new unique candidate; no region/category expansion."
+  },
+  "controlled_page_limit_evidence": {
+    "test": "test_provider_page_limit_does_not_cap_aggregate_results",
+    "requested": 20,
+    "found": 20,
+    "tools": [
+      "search_places",
+      "find_alternatives",
+      "find_alternatives"
+    ],
+    "model_is_controlled": true
+  },
+  "live_browser_checks": {
+    "scope": "Real visible frontend/backend/PostgreSQL; separate UI requests, not counted as eight API scenarios.",
+    "listing": "Fatih seven libraries: 7/7, 1 MCP call.",
+    "place_favorite_save_open_map_reload_remove_readd": "passed",
+    "list_save_open_map_reload_remove_readd": "passed",
+    "list_duplicate_save_disabled": "passed",
+    "existing_route_favorite_preserved": "passed",
+    "new_revision_favorited_separately_and_reopened_after_reload": "passed",
+    "revision": {
+      "feedback": "Üç tarihî durağı koru; toplam gezi süresi iki saati geçmesin.",
+      "plan_id": "3221add1-95e7-4d91-822d-b221290eec04",
+      "parent_plan_id": "aabf4158-7bff-4656-9863-6e79b0fc63b9",
+      "server_seconds": 7.7,
+      "stops": 3,
+      "minutes": 99,
+      "max_total_minutes": 120,
+      "status": "partial"
+    },
+    "repeat_generated_identical_list_deduplication": "Covered by controlled Playwright; exact same request/filters/place IDs with a new plan ID."
+  },
+  "preserved_academic_requirements": {
+    "llm_integration": "ChatInterpreter real Gemini intent and accepted decisions in live cases 3 retry, 5 and 6.",
+    "custom_mcp_server_client_discovery": "Existing FastMCP stdio, initialize/list_tools/call_tool unchanged; all six tool protocol tests pass.",
+    "tools": [
+      "search_places",
+      "geocode_location",
+      "get_place_details",
+      "get_route",
+      "validate_itinerary",
+      "find_alternatives"
+    ],
+    "dynamic_selection": "Case 6 accepted search coast, search cafe, then find_alternatives from intermediate results.",
+    "planning_state_loop_termination_error_handling": "Existing plan/revision/ready/partial/failed, budgets, route, invalid decision, error redaction tests pass; listing adds bounded observation-driven loop."
+  },
+  "limits": {
+    "listing_default": 5,
+    "listing_result_cap": 20,
+    "listing_max_tool_calls": 4,
+    "listing_max_llm_decisions": 3,
+    "global_tool_calls": 50,
+    "global_agent_steps": 16,
+    "planning_timeout_seconds": 90
+  },
+  "supported_categories": [
+    "cafe",
+    "library",
+    "park/garden",
+    "museum",
+    "historic/monument/palace",
+    "gallery/arts_centre",
+    "coast",
+    "worship",
+    "viewpoint"
+  ],
+  "limitations": [
+    "Initial library route attempt failed with llm_timeout; only one retry was made and succeeded partially.",
+    "Live plans remain partial because source opening hours are unknown; library route also lacks two unique suitable stops.",
+    "Source names, category and county are provider claims; not independent on-site verification.",
+    "Workspace facilities, admission fees and accessibility are not asserted without source evidence.",
+    "Browser favorites/list snapshots are local to that browser; no cross-device synchronization.",
+    "A provider pool may be exhausted before target; count cap is not a promise of available results.",
+    "No clean installation on another computer performed."
+  ],
+  "evidence_log_sha256": {
+    "backend-final.log": "f459d0d89fc9c9d64f510e4c4417a0e4bd6d0a63f01a34bb7aaad42949c91a71",
+    "postgres.log": "2a9c143be8c2f30e01e3eabd5b1f05c10a4402b1c75550dd3485618ece3ed43a",
+    "frontend-final.log": "07773426a149e4e476ef9d7c121f815a1ee74ece4c8d9c421bfe5a51229fa062",
+    "build-final.log": "355d8ca7117baa86763da662ec2779d1802a4da6f21dc1babe00c0922fd86ce3",
+    "alembic.log": "43d345b67ace77ab8c4cbf575a3baddf66e8623cf7d1e0b78e602b1d641ecf50",
+    "live.json": "c44ea04f8f92514972052268b278f8ead9dbe38c9eccae20b36df739ed79243b",
+    "retry.json": "758e9ee251028604414617c706233ded8f542a0b539c36c52e50b488ce0d4520"
+  }
+}
