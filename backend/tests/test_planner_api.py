@@ -769,7 +769,7 @@ class PlannerTest(unittest.IsolatedAsyncioTestCase):
         self.assertLess(len(place_ids), result.requested_stop_count)
         self.assertEqual(result.missing_stop_count, result.requested_stop_count - len(place_ids))
         self.assertTrue(result.shortfall_reasons)
-        self.assertIn("uydurulmadı", result.message)
+        self.assertIn("kısmi plan", result.message)
 
     async def test_requested_end_location_is_a_route_endpoint_not_a_stop(self):
         result, state = await self.run_plan(

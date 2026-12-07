@@ -45,6 +45,11 @@ function App() {
         setFeedback('')
       }
     } catch (cause) {
+      if (mode === 'plan') {
+        setResult(null)
+        setSelected(null)
+        setFeedback('')
+      }
       setError(cause instanceof ApiError ? cause : new ApiError('İstek tamamlanamadı. Tekrar dene.'))
     } finally {
       setPending(null)

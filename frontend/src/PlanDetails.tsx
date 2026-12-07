@@ -103,6 +103,7 @@ export function PlanTotals({ result }: { result: PlanResult }) {
     'Belirlenmedi'
   return <div className="plan-totals">
     <span><MapPin size={15} /> {found} / {requested} durak</span>
+    {!!result.preferences?.required_categories?.length && <span>Zorunlu tür: {result.preferences.required_categories.map(category => ({ historic: 'Tarihî yapı', museum: 'Müze', park: 'Park', cafe: 'Kafe', coast: 'Sahil', worship: 'İbadet yeri', gallery: 'Galeri' }[category] ?? category)).join(', ')}</span>}
     <span><Clock3 size={15} /> {result.estimated_duration_minutes === null ? 'Toplam süre belirsiz' : `Yaklaşık ${result.estimated_duration_minutes} dk`}</span>
     <span><Ticket size={15} /> {result.estimated_admission_try === null ? 'Toplam ücret bilinmiyor' : `Tahmini giriş ${price(result.estimated_admission_try)}`}</span>
     {result.preferences?.search_area && <span className="route-endpoint">Gezi bölgesi: {result.preferences.search_area}</span>}

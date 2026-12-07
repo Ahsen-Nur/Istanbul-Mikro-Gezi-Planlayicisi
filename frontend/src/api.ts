@@ -8,6 +8,7 @@ export interface Preferences {
   earliest_start?: string
   latest_end?: string
   preferred_categories?: string[]
+  required_categories?: string[]
   start_location?: string
   end_location?: string
   search_area?: string

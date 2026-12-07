@@ -93,6 +93,9 @@ def validate(
                 code="category_preference", status=PASSED,
                 message="Durak doğrulanmış olsa da tercih edilen kategorilerle eşleşmiyor.", stop_index=index,
             ))
+        if preferences.required_categories and not matches_category_preference(preferences.required_categories, [stop.category] if stop.category else []):
+            findings.append(Finding(code="required_category", status=UNKNOWN if stop.category is None else FAILED,
+                message="Zorunlu mekân kategorisi doğrulanamadı veya karşılanmadı.", stop_index=index))
         if preferences.wheelchair_required and stop.wheelchair_accessible is not True:
             status = UNKNOWN if stop.wheelchair_accessible is None else FAILED
             findings.append(Finding(code="accessibility", status=status, message="Durağın tekerlekli sandalye erişimi doğrulanamadı.", stop_index=index))

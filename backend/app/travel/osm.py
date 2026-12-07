@@ -51,6 +51,8 @@ VISIT_CATEGORY_TOKENS = {
 }
 CATEGORY_KEYS = ("tourism", "historic", "leisure", "amenity", "natural", "building", "highway")
 CATEGORY_SYNONYMS = {
+    "historic": {"monument", "memorial", "castle", "ruins", "archaeologicalsite", "citygate", "citywalls", "tomb", "monastery"},
+    "tarihiyapi": {"historic", "monument", "memorial", "castle", "ruins", "tomb"},
     "coast": {"beach", "promenade"},
     "worship": {"placeofworship", "mosque", "church", "temple"},
     "kafe": {"cafe"}, "kafeler": {"cafe"}, "kahve": {"cafe"},

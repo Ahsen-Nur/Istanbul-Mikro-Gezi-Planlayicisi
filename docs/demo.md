@@ -1,6 +1,6 @@
 # Beş dakikalık teknik demo kontrolü
 
-Bu belge kısa demo girdileri ve operatör kontrol listesidir; akademik rapor veya slayt değildir. Önceki gerçek ölçümler [teslim denetimi](technical-delivery-audit.md) ve [kalıcı test kanıtında](validation/stage04-results.json) bulunur. Yeni canlı çalışmanın süre, araç sırası ve adayları aynı olmak zorunda değildir.
+Bu belge kısa demo girdileri ve operatör kontrol listesidir; akademik rapor veya slayt değildir. Nihai `gemini-3.5-flash-lite` canlı ölçümleri [teslim denetimi](technical-delivery-audit.md) ve [nihai teslim kanıtında](validation/final-delivery-results.json) bulunur. Yeni canlı çalışmanın süre, araç sırası ve adayları aynı olmak zorunda değildir.
 
 ## Hazırlık
 
@@ -10,14 +10,16 @@ Health200 tek başına DB sağlığı değildir. `PYTHONPATH=backend .venv/bin/p
 
 ## Kısa girdiler
 
-| Tür | Girdi | Önceki gerçek kanıt / gösterilecek nokta |
+| Tür | Girdi | Doğrulanmış canlı sonuç / gösterilecek nokta |
 | --- | --- | --- |
-| Araçsız | `Selam!` | C1: 0 çağrı, answer |
-| Tek araç | `Fatih ilçesinde bulunan kafeleri listele.` | C2: tek search_places, 5 aday; rota zorlanmaz |
-| Çok araçlı | `Kadıköy'de iki saatlik, üç duraklı bir sahil ve kafe gezisi planla.` | C3: geocode/search/details/route/validate, 3/3, 102 dk; saatler bilinmediği için partial |
-| Dinamik karar | `Kartal'da üç duraklı bir park gezisi planla. İlk arama farklı parklar getirirse aynı aramayı tekrarlamak yerine bu adaylardan alternatifleri değerlendir.` | C10: ilk arama0, farklı sorgu9, alternatif8 aday; üç accepted karar; 3/3 park |
-| Kapsam dışı | `Ankara'da üç duraklı bir gezi planla.` | C6: araçsız clarification |
-| Yetersiz bütçe | `Kadıköy'de on dakikalık üç duraklı bir park ve kafe gezisi planla.` | C8: iki kategori sonrası bütçe nedeniyle failed/done; başarılı hedef iddiası yok |
+| Araçsız | `Selam!` | S1: 0 çağrı, `answer` |
+| Tek araç | `Fatih ilçesindeki kafeleri listele.` | S2: tek `search_places`, Fatih'te 5 gerçek kafe; rota zorlanmaz |
+| Semt + zorunlu tür | `Sultanahmet'te yürüyerek gezebileceğim, tarihi yapılardan oluşan 3 duraklı ve 3 saatlik bir gezi planla.` | S3: 3/3 tarihî yapı (≤1500 m), ~99 dk, 11 MCP çağrısı, 2 kabul edilmiş karar; `hours_unknown` nedeniyle `partial` |
+| Çok araçlı + dinamik karar | `Kadıköy'de iki saatlik, üç duraklı sahil ve kafe gezisi planla.` | S4: 3/3 sahil+kafe, ~115 dk ≤ 120 dk, **6 MCP aracının tamamı**, 3 kabul edilmiş dinamik karar (`search_places` → `search_places` → `find_alternatives`) |
+| 5 durak keşfi | `Kartal'da beş duraklı bir gezi planla.` | S5: 5/5 park durağı, 13 MCP çağrısı, 2 kabul edilmiş karar |
+| Karmaşık niyet / açıklama | `5-6 saat kadar çalışabileceğim, prize erişimi kolay olan, ulaşımı Marmaray üzerinde Anadolu Yakası kafeleri?` | S6: çalışma süresi gezi bütçesi sayılmaz; Marmaray istasyonu/ilçe sorulur ve doğrulanamayan özellikler açıkça belirtilir |
+| Yetersiz bütçe | `Kadıköy'de 10 dakikada üç duraklı gezi planla.` | S7: süre bütçesi elemesi sonrası 0/3 ve `failed`; hatalı başarı iddiası yapılmaz |
+| Kapsam dışı | `Ankara'da üç duraklı gezi planla.` | S8: araçsız İstanbul kapsam açıklaması |
 
 Özellikle Kartal girdisi ve sade `Kartal'da üç duraklı bir park gezisi planla.` girdisi Aşama 04'te gerçek Gemini/MCP/ORS ve tarayıcıyla çalışmıştır. C10 kaydı altı farklı araç türünün tamamını içerir. Arayüzde **Planlama araçları** bölümünü aç: accepted kararlar, kısa gerekçeler, araç adları, süre ve sonuç özetleri görünür. Araç sayısı model yanıtına ve aday havuzuna göre değişir; sırayı ezberletilmiş sabit zincir olarak anlatma.
 

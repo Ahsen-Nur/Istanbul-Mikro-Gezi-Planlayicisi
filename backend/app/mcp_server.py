@@ -32,8 +32,8 @@ from app.travel.contracts import (
 from app.travel.heigit import BASE_URL, HeiGIT, ProviderError
 from app.travel.osm import NOMINATIM_LOOKUP_URL, OVERPASS_URL, OpenStreetMap, enriched_candidate
 from app.travel.validation import validate
-from app.travel.discovery import discover, categories_for
-from app.travel.geography import in_istanbul, same_region
+from app.travel.discovery import discover, categories_for, resolve_local_area
+from app.travel.geography import in_istanbul, same_region, area_scale, within_scope
 from app.travel.osm import matches_category_preference, is_visit_worthy
 
 
@@ -110,6 +110,9 @@ def create_server(
             enriched = [enriched_candidate(item, tags.get(item.place_id)) for item in candidates]
             if search_area:
                 enriched = [item for item in enriched if same_region(item, search_area)]
+        if search_area and area_scale(search_area) == 'local':
+            anchor = await resolve_local_area(providers.osm, providers.heigit, search_area)
+            enriched = [p for p in enriched if anchor is not None and within_scope(p, search_area, anchor)]
         remember_candidates(enriched)
         notices = ["Priz, Wi-Fi ve bilgisayarla çalışma imkânı doğrulanmadı; saat, ücret ve erişilebilirlik ayrıntıları ayrıca kontrol edilmelidir."]
         if metadata_status == "unavailable":
@@ -208,6 +211,9 @@ def create_server(
                 enriched = [item for item in enriched if same_region(item, search_area)]
         excluded = {excluded_place_id, *excluded_place_ids}
         enriched = [place for place in enriched if place.place_id not in excluded][:limit]
+        if search_area and area_scale(search_area) == 'local':
+            anchor = await resolve_local_area(providers.osm, providers.heigit, search_area)
+            enriched = [p for p in enriched if anchor is not None and within_scope(p, search_area, anchor)]
         remember_candidates(enriched)
         return AlternativeMatches(candidates=enriched, osm_metadata_status=metadata_status, discovery_source='heigit-poi' if enriched and enriched[0].source.provider == 'heigit-poi' else 'overpass' if discovered is not None and metadata_status == 'available' else 'pelias')
 

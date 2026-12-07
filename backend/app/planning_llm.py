@@ -11,7 +11,16 @@ from pydantic import SecretStr, ValidationError
 from pydantic_settings import BaseSettings
 
 from .config import Settings
-from .planning_contracts import AgentToolDecision, AgentSearchArguments, AgentAlternativeArguments, Intent, PlanRequest, PlanResult
+from .planning_contracts import (
+    AgentAlternativeArguments,
+    AgentSearchArguments,
+    AgentToolDecision,
+    Intent,
+    PlanRequest,
+    PlanResult,
+    TripPreferences,
+    VenueSearchContext,
+)
 from .travel.validation import ISTANBUL
 
 logger = logging.getLogger(__name__)
@@ -35,6 +44,24 @@ RETRYABLE_LLM_STATUSES = {429, 500, 502, 503, 504}
 LLM_MAX_ATTEMPTS = 2
 
 _DECISION_FIELDS = {"tool_name", "arguments", "reason", "done"}
+_INTENT_FIELDS = (
+    set(Intent.model_fields)
+    | set(TripPreferences.model_fields)
+    | set(VenueSearchContext.model_fields)
+)
+_PROFILE_ALIASES = {
+    "walking": "foot-walking",
+    "walk": "foot-walking",
+    "yürüyüş": "foot-walking",
+    "yuruyus": "foot-walking",
+    "yürüyerek": "foot-walking",
+    "cycling": "cycling-regular",
+    "bicycle": "cycling-regular",
+    "bisiklet": "cycling-regular",
+    "driving": "driving-car",
+    "car": "driving-car",
+    "araba": "driving-car",
+}
 _SAFE_DECISION_ERROR_MESSAGES = {
     "json_invalid": "Yanıt geçerli JSON değil.",
     "missing": "Zorunlu karar alanı eksik.",
@@ -67,6 +94,10 @@ def _safe_provider_error_metadata(response: httpx.Response) -> tuple[str, str]:
         payload = response.json()
     except ValueError:
         return "unknown", "unknown"
+    # Gemini's OpenAI-compatible endpoint can wrap a provider error in a
+    # one-item JSON array. Keep the same strict code/status allowlist.
+    if isinstance(payload, list) and len(payload) == 1:
+        payload = payload[0]
     error = payload.get("error") if isinstance(payload, dict) else None
     if not isinstance(error, dict):
         return "unknown", "unknown"
@@ -80,15 +111,19 @@ def _safe_provider_error_metadata(response: httpx.Response) -> tuple[str, str]:
     return provider_code, provider_status
 
 
-def _safe_decision_validation_errors(error: ValidationError | ValueError) -> list[dict[str, str]]:
+def _safe_decision_validation_errors(
+    error: ValidationError | ValueError,
+    allowed_fields: set[str] = _DECISION_FIELDS,
+    root_name: str = "decision",
+) -> list[dict[str, str]]:
     if not isinstance(error, ValidationError):
-        return [{"loc": "decision", "type": "invalid_value", "message": "Karar doğrulanamadı."}]
+        return [{"loc": root_name, "type": "invalid_value", "message": "Yanıt doğrulanamadı."}]
     diagnostics = []
     for item in error.errors(include_input=False, include_context=False, include_url=False)[:8]:
         safe_location = []
         for part in item.get("loc", ()):
             if isinstance(part, str):
-                safe_location.append(part if part in _DECISION_FIELDS else "field")
+                safe_location.append(part if part in allowed_fields else "field")
             elif type(part) is int:
                 safe_location.append("item")
             else:
@@ -97,15 +132,131 @@ def _safe_decision_validation_errors(error: ValidationError | ValueError) -> lis
         if not isinstance(error_type, str) or not re.fullmatch(r"[a-z0-9_]{1,64}", error_type):
             error_type = "validation_error"
         diagnostics.append({
-            "loc": ".".join(safe_location) or "decision",
+            "loc": ".".join(safe_location) or root_name,
             "type": error_type,
             "message": _SAFE_DECISION_ERROR_MESSAGES.get(
-                error_type, "Alan beklenen karar şemasına uymuyor.",
+                error_type, "Alan beklenen şemaya uymuyor.",
             ),
         })
     return diagnostics or [
-        {"loc": "decision", "type": "validation_error", "message": "Karar doğrulanamadı."}
+        {"loc": root_name, "type": "validation_error", "message": "Yanıt doğrulanamadı."}
     ]
+
+
+def _clean_string_list(value: object, *, max_items: int, max_len: int = 200) -> object:
+    if isinstance(value, str):
+        stripped = value.strip()
+        return [stripped[:max_len]] if stripped else []
+    if isinstance(value, list):
+        cleaned = []
+        for item in value:
+            if item is None:
+                continue
+            if isinstance(item, str):
+                stripped = item.strip()
+                if not stripped:
+                    continue
+                cleaned.append(stripped[:max_len])
+            else:
+                cleaned.append(item)
+        return cleaned[:max_items]
+    return value
+
+
+def _normalize_llm_intent_payload(content: str) -> dict[str, object]:
+    payload = json.loads(content)
+    if not isinstance(payload, dict):
+        raise ValueError("Intent JSON nesnesi olmalı.")
+    data = dict(payload)
+    if data.get("reply") is None:
+        data.pop("reply", None)
+    elif isinstance(data.get("reply"), str):
+        data["reply"] = data["reply"][:500]
+
+    if "queries" in data:
+        if data["queries"] is None:
+            data.pop("queries", None)
+        else:
+            data["queries"] = _clean_string_list(data["queries"], max_items=8)
+
+    prefs = data.get("preferences")
+    if prefs is None:
+        data.pop("preferences", None)
+    elif isinstance(prefs, dict):
+        clean_prefs = {k: v for k, v in prefs.items() if k in TripPreferences.model_fields}
+        for list_field in ("preferred_categories", "required_categories"):
+            if list_field in clean_prefs:
+                if clean_prefs[list_field] is None:
+                    clean_prefs.pop(list_field, None)
+                else:
+                    clean_prefs[list_field] = _clean_string_list(
+                        clean_prefs[list_field], max_items=20,
+                    )
+        for defaulted_field in ("wheelchair_required", "return_to_start", "target_stop_count"):
+            if defaulted_field in clean_prefs and (
+                clean_prefs[defaulted_field] is None or clean_prefs[defaulted_field] == ""
+            ):
+                clean_prefs.pop(defaulted_field, None)
+        if clean_prefs.get("target_stop_count") == 0:
+            clean_prefs.pop("target_stop_count", None)
+        for nullable_field in (
+            "start_location",
+            "end_location",
+            "search_area",
+            "transport_profile",
+            "earliest_start",
+            "latest_end",
+            "max_admission_try",
+            "max_total_minutes",
+        ):
+            if (
+                nullable_field in clean_prefs
+                and isinstance(clean_prefs[nullable_field], str)
+                and not clean_prefs[nullable_field].strip()
+            ):
+                clean_prefs[nullable_field] = None
+        if isinstance(clean_prefs.get("transport_profile"), str):
+            alias = _PROFILE_ALIASES.get(clean_prefs["transport_profile"].strip().lower())
+            if alias:
+                clean_prefs["transport_profile"] = alias
+        if clean_prefs.get("max_total_minutes") == 0:
+            clean_prefs["max_total_minutes"] = None
+        if clean_prefs.get("return_to_start") is True and (
+            not clean_prefs.get("start_location") or clean_prefs.get("end_location")
+        ):
+            clean_prefs["return_to_start"] = False
+        data["preferences"] = clean_prefs
+
+    sctx = data.get("search_context")
+    if sctx is None:
+        data.pop("search_context", None)
+    elif isinstance(sctx, dict):
+        clean_ctx = {k: v for k, v in sctx.items() if k in VenueSearchContext.model_fields}
+        for nullable_field in (
+            "category",
+            "geographic_region",
+            "transit_line",
+            "station",
+            "activity",
+        ):
+            if (
+                nullable_field in clean_ctx
+                and isinstance(clean_ctx[nullable_field], str)
+                and not clean_ctx[nullable_field].strip()
+            ):
+                clean_ctx[nullable_field] = None
+        if "requested_features" in clean_ctx:
+            if clean_ctx["requested_features"] is None:
+                clean_ctx.pop("requested_features", None)
+            else:
+                clean_ctx["requested_features"] = _clean_string_list(
+                    clean_ctx["requested_features"], max_items=10,
+                )
+        if clean_ctx.get("usage_duration_minutes") in (0, ""):
+            clean_ctx["usage_duration_minutes"] = None
+        data["search_context"] = clean_ctx
+
+    return data
 
 
 class Interpreter(Protocol):
@@ -125,8 +276,11 @@ class Interpreter(Protocol):
 
 SYSTEM = """İstanbul mikro gezi isteğini sınıflandır. Sadece verilen Intent JSON şemasına uygun bir nesne döndür.
 action answer: selam, gezi dışı soru veya araç gerektirmeyen genel soru. Kısa Türkçe reply yaz.
-action clarify: yalnızca çelişki, kapsam dışı şehir/ulaşım veya planı kurmayı gerçekten engelleyen belirsizlik. Tek soru sor.
+action clarify: yalnızca kapsam dışı şehir/ulaşım, bitiş saatinden sonra başlangıç saati gibi mantıksal çelişki veya planı kurmayı gerçekten engelleyen konum belirsizliği. Tek soru sor. Kısa süre bütçesi (ör. 10 dakika) veya düşük ücret bütçesi clarify nedeni değildir; action plan seçip max_total_minutes ve target_stop_count değerlerini çıkar ki uygunluğu Planner ve doğrulama aracı denetlesin.
 action search: yalnızca mekân adayları istenmiş. geocode: yalnızca adres/koordinat sorgusu. İkisi için bir query ver. search sorgusuna belirtilen İstanbul ilçe/bölgesini mutlaka ekle ve search_area alanını doldur; ayrıntılı özellikleri sonuçta uydurma.
+Karmaşık mekân aramalarında search_context içinde category, geographic_region, transit_line, station, activity, requested_features ve usage_duration_minutes bileşenlerini ayır. Çalışma/oturma süresi gezi bütçesi değildir; 5-6 saat kafede çalışma isteğini max_total_minutes olarak veya çok duraklı plan olarak çıkarma. Query yalnızca kısa bölge + mekân kategorisi olsun; priz, çalışma süresi ve ulaşım hattını tek uzun sorguya yığma.
+Marmaray veya başka ulaşım hattı boyunca geniş bir bölgede kafe isteniyorsa ve somut istasyon/ilçe belirtilmemişse action clarify ile istasyon veya bölge sor. İstasyon yakınlığı ve sefer/ulaşım bilgisi doğrulanmış sayılmaz; sistemde toplu taşıma planlama servisi yok.
+"tarihi yapılardan oluşan", "yalnızca müze", "sadece park" gibi açık koşulları preferences.required_categories içine canonical historic/museum/park/cafe olarak çıkar. preferred_categories esnek tercihtir. Tarihi yapı isteğine kendiliğinden müze/galeri ekleme; ibadet yeri etiketi tek başına tarihî olmayı kanıtlamaz. Belirli semti ilçeye veya İstanbul'a genişletme. Query ve search_area kullanıcı ölçeğini korusun.
 action plan: target_stop_count kadar uygun durak bulmak için birbirinden farklı, yerel turistik ziyaret yeri arama sorguları üret; gerekirse hedef sayıyı aşan alternatif sorgular kullan, toplam en fazla sekiz sorgu döndür.
 Müze, tarihî yapı, anıt, park, sanat galerisi, meydan ve ziyaret edilebilir kamusal alan gibi yerleri ara. Kafe ve kahve molaları mikro gezi kapsamındadır. Kafe listeleme isteği action search olmalıdır; sırf kafe veya priz/Wi-Fi talebi var diye reddetme. Mağaza, okul, benzinlik ve yalnızca adres olan sonuçları gezi durağı olarak önerme. Priz, Wi-Fi ve bilgisayarla çalışma özelliklerini doğrulayacak kaynağın yoksa bunları vaat etme; aramaya devam et.
 Kullanıcı bir ilçe veya gezi bölgesi belirttiyse bunu preferences.search_area alanına çıkar; bu alan başlangıç/bitiş noktası değildir. Arama sorguları için belirli mekân adları uydurmak yerine bölge + kategori kullan (ör. "Ümraniye müze", "Ümraniye park"); kullanıcı belirli bir mekân adı vermediyse onu üretme.
@@ -174,9 +328,16 @@ class ChatInterpreter:
             SYSTEM + json.dumps(Intent.model_json_schema()), context,
         )
         try:
-            return Intent.model_validate_json(content)
+            return Intent.model_validate(_normalize_llm_intent_payload(content))
         except (ValidationError, ValueError) as error:
-            logger.warning("LLM intent could not be validated: kind=%s", type(error).__name__)
+            diagnostics = _safe_decision_validation_errors(
+                error, allowed_fields=_INTENT_FIELDS, root_name="intent",
+            )
+            logger.warning(
+                "LLM intent could not be validated: kind=%s diagnostics=%s",
+                type(error).__name__,
+                json.dumps(diagnostics, ensure_ascii=True, separators=(",", ":")),
+            )
             raise LLMError("llm_invalid_response", "Dil modelinin yanıtı geçerli Intent JSON değildi.") from None
 
     async def select_tool(

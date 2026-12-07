@@ -1,27 +1,27 @@
 # Aşama 05 teknik teslim denetimi
 
-Denetim tarihi: 7 Aralık 2026. Temel gereksinim: [NLP_Project_TR.pdf](../NLP_Project_TR.pdf), beş sayfanın tamamı. Branch `codex/final-integration`; taban commit `d7bc25ec1fb458dd4380aae05ba92a6a9c7cd83f`. Çalışma ağacı commit edilmemiştir. Bu belge teknik denetim kaydıdır; beş sayfalık akademik rapor veya sunum değildir.
+Denetim tarihi: 7 Aralık 2026. Temel gereksinim: `NLP_Project_TR.pdf`, beş sayfanın tamamı. Branch `codex/final-integration`; taban commit `ca002ed566405ed9b6e8e7feab8b363069b4cf53`. Nihai canlı LLM modeli: **`gemini-3.5-flash-lite`**. Bu belge teknik denetim kaydıdır; beş sayfalık akademik rapor veya sunum değildir.
 
 ## Akademik kabul matrisi
 
-Kanıt kimlikleri: C1–C10 [kalıcı canlı test özetindeki](validation/stage04-results.json) senaryolardır. B = Aşama 04 backend 90 test, P = izole PostgreSQL testi, F = 8 frontend testi, S = Aşama 05 seçilmiş 5 test. B/P/F daha önce tamamlanmış kanıtlardır; bu aşamada tüm paketler yeniden çalıştırılmadı. JSON dosyası ham logların özeti ve SHA256 değerlerini içerir.
+Kanıt kimlikleri: S1–S8 `gemini-3.5-flash-lite` ile doğrulanan [nihai canlı teslim kanıtındaki](validation/final-delivery-results.json) senaryolardır; C1–C10 ise önceki [Aşama 04 kaydıdır](validation/stage04-results.json). B = nihai tek koşuda çalışan 108 benzersiz backend testi (107 varsayılan + 1 izole PostgreSQL), P = izole PostgreSQL testi (`1/1`), F = 10 Playwright tarayıcı testi (`10/10`), M = gerçek MCP stdio keşif/hata denetimi.
 
 | Gereksinim | Karşılanma durumu | İlgili kaynak kod | Test kanıtı | Kalan eksiklik / sınır |
 | --- | --- | --- | --- | --- |
-| LLM Integration ve doğal dilde niyet | Karşılanıyor | `backend/app/planning_llm.py`: `ChatInterpreter.interpret`, `_complete_json` | C2–C8/C10, gerçek `gemini-3.1-flash-lite`; B `test_model_interpretation_uses_configured_endpoint` | Canlı sağlayıcı erişimine bağlı |
+| LLM Integration ve doğal dilde niyet | Karşılanıyor | `backend/app/planning_llm.py`: `ChatInterpreter.interpret`, `_complete_json`, `_normalize_llm_intent_payload` | S2–S8, gerçek `gemini-3.5-flash-lite`; B `test_model_interpretation_uses_configured_endpoint`, `test_llm_connection.py` | Canlı sağlayıcı erişimine bağlı |
 | Öğrencilerin geliştirdiği MCP Server | Karşılanıyor | `backend/app/mcp_server.py`: `create_server`, FastMCP stdio giriş noktası | B/S `test_all_six_tools_via_stdio`; C9 keşif | Yerel stdio, uzak sunucu gerekmez |
 | En az üç farklı işlevsel MCP Tool | Karşılanıyor: altı araç | `mcp_server.py`: `search_places`, `geocode_location`, `get_place_details`, `get_route`, `validate_itinerary`, `find_alternatives` | Altısının B/S protokol testi; C3/C4/C7/C10 çok araçlı gerçek servis akışı | Her istekte hepsinin çağrılması gerekmez |
 | MCP Client ve gerçek MCP protokolü | Karşılanıyor | `backend/app/mcp_client.py`: `mcp_session`; `planner.py`: `_tools`, `Tools.call` | `initialize`, `list_tools`, `call_tool`; ayrı sunucu süreci, B/S ve C9/C10 | Model native function calling kullanmaz; çağrıyı resmî MCP Client yapar |
 | Tool Discovery | Karşılanıyor | `planner.py`: `_tools` şemaları keşfeder; `planning_llm.py`: `select_tool` keşfedilen tanımları alır | B `test_tool_selection_sends_discovered_schemas_and_current_state`; C9 altı araç listesi | İzinli eylemler keşfedilmiş araçların alt kümesidir |
-| Dynamic Tool Selection | Karşılanıyor | `planning_llm.py`: `select_tool`; `planning_contracts.py`: karar/argüman şemaları; `planner.py`: izinli araç ve `query_id` çözümleme | C10 üç kabul edilmiş karar; B `test_llm_selector_uses_search_result_to_choose_next_mcp_tool`; geçersiz sorgu kimliği regresyonu | LLM keşfi seçer; geocoding/ayrıntı/rota/doğrulama gerekli aşamalarda Planner tarafından yürütülür |
-| Ara sonuçları değerlendirme ve yeni karar | Karşılanıyor | `planner.py`: observations, aday havuzları, `reuse_sufficient_pool`, `budget_rejections` | C10: 0 aday → başka sorguda 9 aday → alternatifte 8 aday; C8 bütçe elemesi → done | Sonraki canlı çalışmada aynı sorgu sırası garanti edilmez |
-| Planning | Karşılanıyor | `planner.py`: `_plan`, seçim, zaman çizelgesi, rota ve yeniden planlama; `travel/validation.py`: `validate` | C3: 3/3, 102 dk <120 dk; C8: süreye uymayan hedef failed; B bütçe/rota regresyonları | Ziyaret ve seyahat süreleri tahmindir |
+| Dynamic Tool Selection | Karşılanıyor | `planning_llm.py`: `select_tool`; `planning_contracts.py`: karar/argüman şemaları; `planner.py`: izinli araç ve `query_id` çözümleme | S3 (2 karar), S4 (3 karar, 6 MCP aracının tamamı), S5 (2 karar), S7 (3 karar); B `test_llm_selector_uses_search_result_to_choose_next_mcp_tool` | LLM keşfi seçer; geocoding/ayrıntı/rota/doğrulama gerekli aşamalarda Planner tarafından yürütülür |
+| Ara sonuçları değerlendirme ve yeni karar | Karşılanıyor | `planner.py`: observations, aday havuzları, `reuse_sufficient_pool`, `budget_rejections` | S4: sahil araması (1 aday) → kafe araması (7 aday) → `find_alternatives` (5 aday); S7: süre aşımı sonrası alternatif ve yeni kategori kararları | Sonraki canlı çalışmada aynı sorgu sırası garanti edilmez |
+| Planning | Karşılanıyor | `planner.py`: `_plan`, seçim, zaman çizelgesi, rota ve yeniden planlama; `travel/validation.py`: `validate` | S3: Sultanahmet 3/3 tarihî yapı, 99 dk ≤ 180 dk; S4: Kadıköy 3/3 sahil+kafe, 115 dk ≤ 120 dk; S7: 10 dk bütçede `failed` | Ziyaret ve seyahat süreleri tahmindir |
 | State Management | Karşılanıyor | `planner.py`: `PlanningState`; `plan_repository.py`; `models.py`; `0004_agent_run_trace` migration | P `test_saved_plan_and_immutable_revision_with_safe_tool_calls`: kayıt, değişmez önceki revizyon, araçlar ve trace | Kalıcı veriler yerel PostgreSQL'dedir; çok kullanıcılı kimlik ayrımı yok |
 | Agent Loop | Karşılanıyor | `planner.py`: keşif döngüsü ve yeniden doğrulama turları | C7/C10; B dinamik seçim ve rota hatası sonrası yeniden planlama | Hibrit LLM + sınırlı Planner fallback; sabit bir araç zincirinden ibaret değil |
 | Termination ve hedefin tamamlanması | Karşılanıyor | `planner.py`: hedef/done/adım/çağrı/zaman sınırları ve sonuç durumu; `plan_repository.py`: `goal_met` | B `test_agent_tool_step_limit_stops_discovery_safely`, `test_llm_done_still_runs_mandatory_itinerary_validation`; S ready/partial/failed; C8 | 3 LLM kararı, 16 keşif adımı, 50 MCP çağrısı, 90 sn, 3 doğrulama turu |
 | Error Handling | Karşılanıyor | `travel/heigit.py`: ProviderError; `travel/discovery.py`: timeout/yedek; `planner.py`: Tools.call; `main.py`: güvenli hata yanıtları | C9: HTTP422/MCP isError; B kota/TLS/timeout/bozuk veri, güvenli fallback ve redaksiyon testleri | Overpass/HeiGIT kesintisi veya kota tamamen ortadan kaldırılamaz |
 | Anlaşılır Final Response ve görünür araç sonuçları | Karşılanıyor | `planning_contracts.py`: PlanResult; `frontend/src/PlanDetails.tsx`: duraklar, uyarılar, ToolActivity | F karar özeti/bilinmeyen özellikler; C3/C4/C10 sonuç+trace; Aşama 04 gerçek tarayıcı 3/3 park gösterimi | Bilinmeyen bilgiler açıkça belirtilir; hazır olmayan taslak ready değildir |
-| En az üç senaryo ve beş test türü | Karşılanıyor | `backend/tests/`, `frontend/tests/planner.spec.ts` | C1 araçsız; C2 tek araç; C3 çok araç; C10 ara sonuç kararı; C9 geçersiz çağrı. Toplam 10 canlı senaryo | Mock ve canlı kanıtlar ayrı |
+| En az üç senaryo ve beş test türü | Karşılanıyor | `backend/tests/`, `frontend/tests/planner.spec.ts` | S1/S8 araçsız; S2 tek araç; S3/S4/S5 çok araç; S3/S4/S5/S7 ara sonuç kararı; S7/M başarısız hedef ve geçersiz MCP çağrısı | Mock, kontrollü MCP, PostgreSQL ve canlı kanıtlar ayrı |
 | Kaynak kod, bağımlılıklar, README ve sır koruması | Karşılanıyor, yayın onayı bekliyor | `backend/pyproject.toml`, `frontend/package.json`, `frontend/package-lock.json`, README'ler, `.gitignore` | Çalışma ağacı ve erişilebilir yerel geçmiş taraması; mevcut build/test kanıtları | Başka bilgisayarda temiz kurulum fiilen denenmedi; GitHub'a son değişiklikler henüz gönderilmedi |
 
 PDF §1–3 ve §10'daki doğal dil, gözlem/karar döngüsü ve protokol koşulları yukarıdaki maddelerle karşılanır. §5 örnek konular ve §6 örnek teknolojiler zorunlu bir teknoloji seçimi getirmez. Model eğitimi, fine-tuning, multi-agent, uzak sunucu, OAuth, MCP Resources/Prompts ve grafik arayüz zorunlu değildir; eklenmedi.
@@ -43,9 +43,32 @@ Mevcut `test_complete_plan_passes_validation` testine ek olarak `test_complete_p
 
 150 dakika, 0 TRY giriş bütçesi, 10:00–13:00 pencere, üç durak, park ve erişilebilirlik tercihlerinde: `ready`, validation=passed, findings=[], 3/3 durak, 128 dakika, 0 TRY ve tam iki rota etabı doğrulandı. Alanların known durumu, kaynağı ve zamanı; ziyaretlerin estimated kalması ve MCP çağrı başarıları assert edilir. Bu sonuç **canlı Gemini/gerçek mekân doğrulaması değildir**.
 
-Aşama 05'te yalnızca beş ilgili test çalıştırıldı: eski ready, yeni kapsamlı ready, partial çok araçlı plan, bütçeye sığmayan failed ve altı aracın stdio testi. **5/5 geçti, toplam 3,327 saniye.** Yeni testle backend toplamı 91'dir; 91 testin tamamı bu aşamada topluca yeniden çalıştırılmadı.
+Nihai sürümde tüm backend test paketi tek koşuda yeniden çalıştırıldı: **108 benzersiz testten 107'si geçti, 1'i (izole PostgreSQL testi) varsayılan koşuda atlandı; bu test izole `mikro_gezi_stage04_test` veritabanında ayrıca çalıştırılarak 1/1 geçti (toplam 108/108).** Frontend Playwright testleri **10/10** geçti; `tsc --noEmit` ve Vite production build sıfır hatayla tamamlandı.
 
-## Korunan test sonuçları
+## Nihai canlı fonksiyonel doğrulama (`gemini-3.5-flash-lite`)
+
+Tüm canlı sonuçlar ve kabul edilen dinamik karar izleri [final-delivery-results.json](validation/final-delivery-results.json) içinde kayıtlıdır. Kısaltmalar: G `geocode_location`, S `search_places`, A `find_alternatives`, D `get_place_details`, R `get_route`, V `validate_itinerary`.
+
+| Test | Kullanıcı isteği | MCP araçları / toplam | Sonuç ve işlevsel değerlendirme | Süre |
+| --- | --- | --- | --- | --- |
+| S1 | `Selam!` | Yok / 0 | `answer`; araçsız selam yanıtı | 0,01 sn |
+| S2 | `Fatih ilçesindeki kafeleri listele.` | S1 / 1 | `locations`; Fatih'te 5 gerçek kafe; rota zorlanmadı, doğrulanamayan özellikler belirtildi | 13,01 sn |
+| S3 | `Sultanahmet'te yürüyerek gezebileceğim, tarihi yapılardan oluşan 3 duraklı ve 3 saatlik bir gezi planla.` | G1 S1 A1 D3 R4 V1 / 11 | `partial`; 3/3 tarihî yapı (Magnaura Sarayı, Cankurtaran Mescidi, Bizans Lahdi), ≤1500 m sınır kutusu, 99 dk ≤ 180 dk, 2 kabul edilmiş karar; `hours_unknown` | 12,83 sn |
+| S4 | `Kadıköy'de iki saatlik, üç duraklı sahil ve kafe gezisi planla.` | G1 S2 A1 D3 R4 V1 / 12 | `partial`; 3/3 karma kategori (Caddebostan Plajı, Beltur Caddebostan Sahil Kafe, Les Calins Compagnie des Cafe), 115 dk ≤ 120 dk, **6 MCP aracının tamamı**, 3 kabul edilmiş karar; `hours_unknown` | 21,12 sn |
+| S5 | `Kartal'da beş duraklı bir gezi planla.` | G1 S1 A1 D5 R4 V1 / 13 | `partial`; Kartal'da 5/5 park durağı, 195 dk, 4 rota etabı, 2 kabul edilmiş karar; `hours_unknown` | 6,47 sn |
+| S6 | `5-6 saat kadar çalışabileceğim, prize erişimi kolay olan, ulaşımı Marmaray üzerinde Anadolu Yakası kafeleri?` | Yok / 0 | `clarification`; çalışma süresi gezi bütçesi sayılmadı; Marmaray istasyonu/ilçe soruldu, hat/priz/çalışma uygunluğunun doğrulanmadığı belirtildi | 0,84 sn |
+| S7 | `Kadıköy'de 10 dakikada üç duraklı gezi planla.` | G1 S9 A6 / 16 | `failed`; 3 kabul edilmiş karar ve 80 süre bütçesi elemesi sonrası 0/3 durak; süreye sığmayan plan başarılı gösterilmedi | 15,02 sn |
+| S8 | `Ankara'da üç duraklı gezi planla.` | Yok / 0 | `answer`; İstanbul dışı kapsam araç çağrılmadan açıklandı | 3,16 sn |
+| M1 | Gerçek MCP boş koordinatlı `get_route` ve boş REST isteği | Başarısız R1 / 1 | MCP keşfinde 6 araç; geçersiz `get_route` için `isError=true`; boş REST isteğinde HTTP 422 | <0,6 sn |
+
+S4 dinamik karar kanıtı (`run_id`: `2bd9ab06-ba7d-4354-bb7b-021c8efc2f5a`, `selector_status=active`):
+1. `accepted` · `search_places` (`"Kadıköy sahili için mekân araması yapılıyor."`) → 1 sahil adayı (`Caddebostan Plajı`).
+2. `accepted` · `search_places` (`"Kadıköy'de kafe durakları için arama yapılıyor."`) → 7 kafe adayı.
+3. `accepted` · `find_alternatives` (`"Yeterli kafe havuzunu değerlendirmek için alternatifler aranıyor."`) → yeni arama yerine mevcut havuzdan 5 alternatif değerlendirilerek 3/3 sahil+kafe planı tamamlandı.
+
+Canlı tarayıcı doğrulaması (`http://127.0.0.1:5173/`): varsayılan form tercihi, S3 harita/rota geometrisi ve `Planlama araçları` karar izi, favoriye ekleme, doğal dilde revizyon, S7 başarısız isteğin önceki Sultanahmet duraklarıyla karışmaması ve favoriden geri yükleme sıfır konsol/HTTP hatasıyla doğrulandı.
+
+## Önceki Aşama 04 korunan test sonuçları (`gemini-3.1-flash-lite`)
 
 Bütün girdiler ve kısa karar izleri [stage04-results.json](validation/stage04-results.json) dosyasında bulunur. Kısaltmalar: G geocode_location, S search_places, A find_alternatives, D get_place_details, R get_route, V validate_itinerary.
 

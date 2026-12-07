@@ -37,6 +37,8 @@ class PlaceCandidate(BaseModel):
     categories: list[str] = Field(default_factory=list)
     region: str | None = None
     district: str | None = None
+    geographic_level: str | None = None
+    bounding_box: tuple[Longitude, Latitude, Longitude, Latitude] | None = None
     source: Source
 
 
@@ -124,6 +126,7 @@ class Preferences(BaseModel):
     max_total_minutes: Minutes | None = None
     max_admission_try: Money | None = None
     preferred_categories: Annotated[list[Query], Field(max_length=20)] = Field(default_factory=list)
+    required_categories: Annotated[list[Query], Field(max_length=20)] = Field(default_factory=list)
     wheelchair_required: bool = False
     transport_profile: Profile | None = None
     earliest_start: AwareDatetime | None = None

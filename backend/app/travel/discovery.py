@@ -7,7 +7,7 @@ import httpx
 from pydantic import ValidationError
 
 from .contracts import Coordinate, PlaceCandidate, Source
-from .geography import district_in, normalize
+from .geography import district_in, normalize, area_scale, area_radius, within_scope, in_istanbul
 from .heigit import ProviderError
 from . import poi_cache
 
@@ -15,7 +15,7 @@ CATEGORY_TAGS = {
     'cafe': [('amenity', 'cafe')],
     'park': [('leisure', 'park'), ('leisure', 'garden')],
     'museum': [('tourism', 'museum')],
-    'historic': [('historic', 'monument'), ('historic', 'memorial'), ('historic', 'castle'), ('historic', 'ruins'), ('historic', 'archaeological_site')],
+    'historic': [('historic', 'building'), ('historic', 'tomb'), ('historic', 'city_gate'), ('historic', 'citywalls'), ('historic', 'monastery'), ('historic', 'monument'), ('historic', 'memorial'), ('historic', 'castle'), ('historic', 'ruins'), ('historic', 'archaeological_site')],
     'gallery': [('tourism', 'gallery'), ('amenity', 'arts_centre')],
     'coast': [('natural', 'beach'), ('leisure', 'park')],
     'worship': [('amenity', 'place_of_worship')],
@@ -37,27 +37,51 @@ def categories_for(query: str) -> list[str]:
     return kinds
 
 
+async def resolve_local_area(osm, heigit, area):
+    if not hasattr(osm, '_area_anchors'):
+        osm._area_anchors = {}
+    key = normalize(area)
+    if key not in osm._area_anchors:
+        try:
+            anchors = await heigit.search(area, limit=5)
+            exact = [a for a in anchors if normalize(a.name) == key and in_istanbul(a)]
+            osm._area_anchors[key] = exact[0] if len(exact) == 1 else None
+        except ProviderError:
+            osm._area_anchors[key] = None
+    return osm._area_anchors[key]
+
+
 async def discover(osm, query: str, area: str | None, near: Coordinate | None, heigit=None):
     district = district_in(area or query)
     kinds = categories_for(query)
     if not kinds:
         return None  # A named venue is still resolved with Pelias.
+    local_anchor = None
+    radius = 2000
+    if area and area_scale(area) == 'local' and heigit:
+        local_anchor = await resolve_local_area(osm, heigit, area)
+        if local_anchor is None or not local_anchor.district:
+            return [], 'unavailable'
+        district = district_in(local_anchor.district)
+        near = local_anchor.coordinate
+        radius = area_radius(area, local_anchor)
     if not district and 'istanbul' not in normalize(area or query):
         return None
-    key = (district, tuple(sorted(kinds)))
+    key = (district, tuple(sorted(kinds)), normalize(area) if local_anchor else None)
     if not hasattr(osm, '_poi_cache'):
         osm._poi_cache = {}
-    if key not in osm._poi_cache and (getattr(osm, '_poi_unavailable', False) or await asyncio.to_thread(poi_cache.cooling_down, osm)):
-        return await _heigit_discover(osm, heigit, district, kinds, near) if heigit else ([], 'unavailable')
+    if key not in osm._poi_cache and (getattr(osm, '_poi_unavailable', False) or (not local_anchor and await asyncio.to_thread(poi_cache.cooling_down, osm))):
+        return await _heigit_discover(osm, heigit, district, kinds, near, radius, area if local_anchor else None, local_anchor) if heigit else ([], 'unavailable')
     if key not in osm._poi_cache:
-        scope = 'area["ISO3166-2"="TR-34"]->.scope;'
-        if district:
+        scope = '' if local_anchor else 'area["ISO3166-2"="TR-34"]->.scope;'
+        if district and not local_anchor:
             scope += f'rel(area.scope)["boundary"="administrative"]["admin_level"="6"]["name"={json.dumps(district, ensure_ascii=False)}];map_to_area->.scope;'
         selectors = []
         for kind in kinds:
             for tag, value in CATEGORY_TAGS[kind]:
                 extra = '["name"~"[Ss]ahil|[Kk]ıyı|[Kk]iyi"]' if kind == 'coast' and tag == 'leisure' else ''
-                selectors.append(f'nwr(area.scope)["{tag}"="{value}"]["name"]{extra};')
+                proximity = f'(around:{radius},{near.latitude},{near.longitude})' if local_anchor else ''
+                selectors.append(f'nwr{"" if local_anchor else "(area.scope)"}{proximity}["{tag}"="{value}"]["name"]{extra};')
         statement = '[out:json][timeout:8];' + scope + '(' + ''.join(selectors) + ');out center tags 100;'
         try:
             async with asyncio.timeout(12):
@@ -99,7 +123,7 @@ async def discover(osm, query: str, area: str | None, near: Coordinate | None, h
                                   attribution='© OpenStreetMap contributors', retrieved_at=datetime.now(UTC), dataset='openstreetmap'))
                 if 'coast' in kinds and tags.get('leisure') == 'park' and any(w in normalize(candidate.name) for w in ('sahil', 'kiyi')):
                     candidate.categories.append('coast')
-                if not is_visit_worthy(candidate) or not matches_category_preference(kinds, candidate.categories):
+                if (local_anchor and not within_scope(candidate, area, local_anchor)) or not is_visit_worthy(candidate) or not matches_category_preference(kinds, candidate.categories):
                     continue
                 if any(c.place_id == place_id or (normalize(c.name) == normalize(candidate.name) and abs(c.coordinate.latitude-coord.latitude)+abs(c.coordinate.longitude-coord.longitude)<0.0003) for c in candidates):
                     continue
@@ -113,7 +137,7 @@ async def discover(osm, query: str, area: str | None, near: Coordinate | None, h
             await asyncio.to_thread(poi_cache.mark_unavailable, osm)
     result = osm._poi_cache[key]
     if result is None or (not result and heigit is not None):
-        return await _heigit_discover(osm, heigit, district, kinds, near) if heigit else ([], 'unavailable')
+        return await _heigit_discover(osm, heigit, district, kinds, near, radius, area if local_anchor else None, local_anchor) if heigit else ([], 'unavailable')
     if near:
         result = sorted(result, key=lambda c: (c.coordinate.latitude-near.latitude)**2+(c.coordinate.longitude-near.longitude)**2)
     return result, 'available'
@@ -135,28 +159,28 @@ def _poi_tags(properties):
         'arts_centre': ('amenity', 'arts_centre'), 'place_of_worship': ('amenity', 'place_of_worship'),
         'beach': ('natural', 'beach'), 'viewpoint': ('tourism', 'viewpoint'),
     }
-    historical = {'archaeological_site', 'castle', 'city_gate', 'citywalls', 'memorial', 'monastery', 'monument', 'ruins'}
+    historical = {'tomb', 'archaeological_site', 'castle', 'city_gate', 'citywalls', 'memorial', 'monastery', 'monument', 'ruins'}
     for category in properties.get('category_ids', {}).values():
         name = category.get('category_name')
         if name in mapping:
             key, value = mapping[name]
             tags.setdefault(key, value)
-        elif name in historical:
+        elif name in historical or (name == 'building' and category.get('category_group') == 'historic'):
             tags.setdefault('historic', name)
     return tags
 
 
-async def _heigit_discover(osm, heigit, district, kinds, near):
+async def _heigit_discover(osm, heigit, district, kinds, near, radius=2000, area=None, local_anchor=None):
     """Same HeiGIT account; bounded POI search plus independent reverse admin check."""
     from .geography import in_istanbul
     from .osm import categories_from_tags, is_visit_worthy, matches_category_preference
     if not hasattr(osm, '_heigit_poi_cache'):
         osm._heigit_poi_cache = {}
         osm._admin_cache = {}
-    key = (district, tuple(sorted(kinds)))
+    key = (district, tuple(sorted(kinds)), normalize(area) if local_anchor else None)
     if key in osm._heigit_poi_cache:
         return osm._heigit_poi_cache[key]
-    disk_key = (district, tuple(sorted(kinds)), (near.longitude, near.latitude) if near else None)
+    disk_key = (district, tuple(sorted(kinds)), (near.longitude, near.latitude) if near else None, normalize(area), radius) if local_anchor else (district, tuple(sorted(kinds)), (near.longitude, near.latitude) if near else None)
     cached = await asyncio.to_thread(poi_cache.read, osm, disk_key)
     if cached is not None:
         osm._heigit_poi_cache[key] = cached
@@ -177,10 +201,21 @@ async def _heigit_discover(osm, heigit, district, kinds, near):
                     return [], 'unavailable'
                 near = anchors[0].coordinate
             ids = sorted({value for kind in kinds for value in POI_CATEGORY_IDS[kind]})
-            response = await heigit._request('POST', '/openpoiservice/v0/pois', json={
-                'request': 'pois', 'geometry': {'geojson': {'type': 'Point', 'coordinates': [near.longitude, near.latitude]}, 'buffer': 2000},
-                'filters': {'category_ids': ids}, 'limit': 10,
-            })
+            filters = {'category_ids': ids}
+            if 'historic' in kinds:
+                # The deployed schema may reject individual historic IDs even when
+                # request=list advertises them. Use its supported source group;
+                # actual returned category evidence is still checked below.
+                groups = {'historic': 220, 'museum': 130, 'gallery': 130, 'worship': 130,
+                          'park': 260, 'cafe': 560, 'coast': 330, 'viewpoint': 620}
+                filters = {'category_group_ids': sorted({groups[k] for k in kinds})}
+            request = {
+                'request': 'pois', 'geometry': {'geojson': {'type': 'Point', 'coordinates': [near.longitude, near.latitude]}, 'buffer': radius},
+                'filters': filters, 'limit': 10,
+            }
+            if local_anchor or 'historic' in kinds:
+                request['sortby'] = 'distance'
+            response = await heigit._request('POST', '/openpoiservice/v0/pois', json=request)
             payload = response.json()
             for feature in payload.get('features', [])[:10]:
                 props = feature.get('properties', {})
@@ -212,7 +247,7 @@ async def _heigit_discover(osm, heigit, district, kinds, near):
                                   dataset='openstreetmap', attribution='© openpoiservice by HeiGIT | © OpenStreetMap contributors', retrieved_at=datetime.now(UTC)))
                 if 'coast' in kinds and tags.get('leisure') == 'park' and any(w in normalize(candidate.name) for w in ('sahil', 'kiyi')):
                     candidate.categories.append('coast')
-                if not in_istanbul(candidate) or normalize(county or '') != normalize(district) or not is_visit_worthy(candidate):
+                if (local_anchor and not within_scope(candidate, area, local_anchor)) or not in_istanbul(candidate) or normalize(county or '') != normalize(district) or not is_visit_worthy(candidate) or not matches_category_preference(kinds, candidate.categories):
                     continue
                 if any(c.place_id == place_id or (normalize(c.name) == normalize(candidate.name) and abs(c.coordinate.latitude-coordinate.latitude)+abs(c.coordinate.longitude-coordinate.longitude)<0.0003) for c in candidates):
                     continue

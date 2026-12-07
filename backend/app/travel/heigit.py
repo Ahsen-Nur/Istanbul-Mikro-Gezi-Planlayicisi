@@ -45,9 +45,11 @@ class PeliasProperties(BaseModel):
     region_a: str | None = None
     county: str | None = None
     borough: str | None = None
+    layer: str | None = None
 
 
 class PeliasFeature(BaseModel):
+    bbox: tuple[float, float, float, float] | None = None
     geometry: PeliasPoint
     properties: PeliasProperties
 
@@ -140,6 +142,8 @@ class HeiGIT:
                     place_id=props.gid, name=props.name, address_label=props.label,
                     coordinate=coordinate, categories=categories,
                     region=props.region or props.region_a, district=props.county or props.borough,
+                    geographic_level=props.layer or (props.gid.split(":")[1] if ":" in props.gid else None),
+                    bounding_box=feature.bbox,
                     source=Source(
                         provider="heigit-pelias", url=SEARCH_URL, attribution=ATTRIBUTION,
                         dataset=props.source, retrieved_at=retrieved_at,

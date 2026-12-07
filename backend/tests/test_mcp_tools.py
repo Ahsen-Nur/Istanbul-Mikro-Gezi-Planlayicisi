@@ -50,7 +50,7 @@ def fake_gateway(request: httpx.Request) -> httpx.Response:
         query = parse_qs(request.content.decode())["data"][0]
         elements = []
         if 'area.scope' in query:
-            elements = [{'type': 'node', 'id': 101+i, 'lat': 40.991+i*0.005, 'lon': 29.011+i*0.005, 'tags': {'name': f'Test Parkı {i}', 'leisure': 'park'}} for i in range(4)]
+            elements = [{'type': 'node', 'id': 101+i, 'lat': 40.991+i*0.005, 'lon': 29.011+i*0.005, 'tags': {'name': f'Test Mekânı {i}', **({'amenity': 'cafe'} if '["amenity"="cafe"]' in query else {'leisure': 'park'})}} for i in range(4)]
         for kind, values in re.findall(r"(node|way|relation)\(id:([\d,]+)\);", query):
             for value in values.split(","):
                 object_id = int(value)
@@ -58,6 +58,9 @@ def fake_gateway(request: httpx.Request) -> httpx.Response:
                     {"leisure": "park", "opening_hours": "Mo-Su 08:00-20:00",
                      "fee": "no", "wheelchair": "yes", "internet_access": "wlan",
                      "socket": "yes", "laptop_friendly": "yes"} if object_id in {401, 402, 403}
+                    else {"historic": "monument"} if object_id in {501, 502, 505}
+                    else {"tourism": "gallery"} if object_id == 503
+                    else {"amenity": "place_of_worship"} if object_id == 504
                     else {"leisure": "park"} if object_id == 101
                     else {"leisure": "park"} if object_id == 102
                     else {"tourism": "museum", "opening_hours": "Mo-Su 09:00-18:00"} if object_id == 103
@@ -91,6 +94,11 @@ def fake_gateway(request: httpx.Request) -> httpx.Response:
             return httpx.Response(404, json={"error": "must not re-search this query"})
         if query == "missing":
             return httpx.Response(200, json={"features": []})
+        if query in {"strict-history", "strict-history-full"}:
+            return httpx.Response(200, json={"features": [
+                feature(f"openstreetmap:venue:node/{501+i}", f"Kaynak Test Durağı {i}",
+                        [29.01+i*0.005,40.99+i*0.005]) for i in range(5 if query.endswith("-full") else 4)
+            ]})
         if query == "complete-evidence":
             return httpx.Response(200, json={"features": [
                 feature(f"openstreetmap:venue:node/{401 + i}", f"Tam Veri Test Parkı {i + 1}",

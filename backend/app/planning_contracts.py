@@ -53,11 +53,22 @@ class RevisionRequest(BaseModel):
     preferences: TripPreferences | None = None
 
 
+class VenueSearchContext(BaseModel):
+    category: Query | None = None
+    geographic_region: Query | None = None
+    transit_line: Query | None = None
+    station: Query | None = None
+    activity: Query | None = None
+    requested_features: Annotated[list[Query], Field(max_length=10)] = Field(default_factory=list)
+    usage_duration_minutes: Minutes | None = None
+
+
 class Intent(BaseModel):
     action: Literal["answer", "clarify", "search", "geocode", "plan"]
     reply: Annotated[str, Field(max_length=500)] = ""
     queries: Annotated[list[Query], Field(max_length=8)] = Field(default_factory=list)
     preferences: TripPreferences = Field(default_factory=TripPreferences)
+    search_context: VenueSearchContext = Field(default_factory=VenueSearchContext)
 
 
 class AgentToolDecision(BaseModel):

@@ -61,3 +61,35 @@ Son kontrolde yerel PostgreSQL konteynerinin durması nedeniyle REST `storage_un
 Overpass kapasite ve kota sorunları harici sınırlılıktır. HeiGIT yedeği 2 km çevreyle ve 10 adayla sınırlıdır; bütün ilçe envanterini garanti etmez. Sağlayıcıların kota veya kapsam sorunu tamamen ortadan kaldırılmış değildir. Saat/ücret/priz/erişilebilirlik kaynakları eksikken tam `ready` plan iddiasında bulunulmaz.
 
 Aşama 05: yalnızca test fixture ve yeni tam kaynaklı ready testi eklendi; seçilen beş test geçti. Üretim kodu, tasarım ve sağlayıcı yapılandırması değiştirilmedi.
+
+## Aşama 05.1 işlevsel kalite düzeltmeleri
+
+Referans `ca002ed5`. [Ölçümler ve test ayrımı](validation/stage051-results.json) bu aşamanın kalıcı teknik kanıtıdır; önceki Aşama 04 kayıtlarını değiştirmez.
+
+Semt/mahalle araması artık ilçe gibi 8 km kabul edilmez. Kaynaklı sınır kutusu varsa bu kutu ve 1500 m üst sınırı, yoksa 750 m muhafazakâr çevre uygulanır; bunun kesin semt poligonu olmadığı belirtilir. İlçe/şehir ölçeği korunur. Arama, alternatif ve yeniden planlamada aynı coğrafi filtre uygulanır; semt için kullanılan cache ilçe havuzundan ayrılır.
+
+`required_categories` açık zorunlu türleri, `preferred_categories` esnek tercihleri taşır. Zorunlu tür aday seçiminde ve MCP doğrulamasında denetlenir; modern ibadet yeri etiketi tek başına tarihî yapı kabul edilmez. Kaynaklı historic/building, tomb ve diğer tarihî etiketler desteklenir. Tekil tarihî kategori isteğinin reddedildiği gerçek serviste desteklenen historic grubu kullanılır; dönen kaynak türleri ayrıca filtrelenir. Dar semt/tarihî aramada yakınlık sıralaması, diğer ilçe aramalarında önceki sağlayıcı sırası korunur.
+
+`Intent.search_context` mekân kategorisini, bölgeyi, hattı/istasyonu, aktiviteyi, kullanım süresini ve istenen özellikleri ayırır. Kafede çalışma süresi gezi bütçesi sayılmaz. Belirli ilçe/istasyon yoksa açıklama istenir; mevcut veriyle toplu taşıma yakınlığı ve priz/çalışma uygunluğu kanıtlanmış sayılmaz. Arayüz mevcut tasarım içinde zorunlu türü anlaşılır adla gösterir; teknik trace paneli korunur.
+
+Otomatik: ilgili backend paketi 77/77; model adaptörü 10/10; son keşif sırası düzeltmesi sonrası hedefli 14/14; frontend 9/9; TypeScript/build başarılı. Yeni backend regresyonu 12'dir. Bu gruplarda örtüşen testler vardır; sayılar benzersiz test toplamı olarak toplanmamalıdır.
+
+Canlı sınır: başlangıç Sultanahmet testi 2/3, 18 MCP çağrısı ve galeriyle yeniden üretildi. İlk Marmaray testi llm_timeout verdi. Sonraki dört ilk deneme de niyet çıkarımında llm_timeout verdi. İzin verilen tek ek Kadıköy denemesi 3/3, 110 dk partial döndürdü fakat sahil kategorisi eksikti; son sıralama düzeltmesi sonrası gerçek MCP aramasında Caddebostan Plajı yeniden bulundu. Ek Kartal denemesi llm_unavailable verdi. Sultanahmet'in son gerçek MCP keşfinde sınır kutusu içinde 8 kaynaklı tarihî aday bulundu. Bunlar tüm Gemini→Planner→rota akışının nihai başarı kanıtı değildir; dört senaryonun son kodla tam uçtan uca başarısı henüz doğrulanmış sayılmaz. Sınırlar artırılmadı, tam senaryolar ikiden fazla denenmedi.
+
+## Aşama 05.3 ve nihai teknik doğrulama (`gemini-3.5-flash-lite`)
+
+`gemini-3.1-flash-lite` sağlayıcı tarafında HTTP 503 / `UNAVAILABLE` kapasite hatası verdiği için ([tanı kaydı](validation/stage052-llm-diagnosis.json)), yerel yapılandırmada aynı sağlayıcı ucu ve aynı hesap üzerinde `LLM_MODEL=gemini-3.5-flash-lite` etkinleştirildi. Kalıcı ve hassas verilerden arındırılmış nihai kanıt [final-delivery-results.json](validation/final-delivery-results.json) dosyasındadır.
+
+Tamamlanan iki hedefli düzeltme:
+
+1. **LLM JSON-mode `Intent` normalizasyonu ve kısa bütçe yönlendirmesi (`backend/app/planning_llm.py`).** JSON-mode yanıtlarında modelin opsiyonel/varsayılan alanlar için üretebildiği `null` veya boş dizgiler (`reply`, `queries`, `preferences`, `search_context` alt alanları ve `walking` → `foot-walking` gibi profil takma adları) REST `PlanRequest` şemasını gevşetmeden yalnızca LLM `Intent` ayrıştırmasında güvenli biçimde normalize edildi; reddedilen `Intent` yanıtları için ham veri içermeyen alan-düzeyi tanı logu eklendi. Ayrıca kısa süre bütçesinin (`10 dakika` gibi) `clarify` yerine `action: plan` olarak çıkarılması netleştirildi; böylece süre uygunluğu Planner ve MCP doğrulama akışı tarafından gerçek adaylar üzerinde denetlenir.
+2. **Başarısız yeni istekte eski planın temizlenmesi (`frontend/src/main.tsx`).** Yeni bir gezi planı isteği (`mode === 'plan'`) API hatası döndürdüğünde önceki planın duraklarının ve harita işaretçilerinin hata mesajı altında kalmaması sağlandı; Playwright regresyon testi eklendi.
+
+Nihai test katmanları (benzersiz sayılar):
+
+- **Backend birim + kontrollü gerçek MCP stdio:** tek koşuda `108` benzersiz test (`107` geçti, `1` PostgreSQL testi varsayılan koşuda atlandı).
+- **İzole gerçek PostgreSQL entegrasyon testi:** `mikro_gezi_stage04_test` (port `5433`, migration `0004 (head)`, `alembic check` temiz) üzerinde `1/1` geçti. Toplam benzersiz backend testi: **`108/108`**.
+- **Frontend Playwright (Chromium):** `10/10` geçti.
+- **TypeScript ve production build:** `tsc --noEmit` ve `vite build` sıfır hatayla tamamlandı.
+- **Gerçek MCP protokol keşfi ve hata testi:** `6` araç keşfedildi; geçerli `validate_itinerary` başarılı, boş koordinatlı `get_route` çağrısı `isError=true` döndürdü.
+- **Canlı uygulama (`gemini-3.5-flash-lite` + gerçek MCP + HeiGIT/ORS/POI + PostgreSQL + tarayıcı):** 8 fonksiyonel senaryonun tamamı (Selam, Fatih 5 kafe, Sultanahmet 3/3 tarihî yapı 99 dk, Kadıköy 3/3 sahil+kafe 115 dk ve 6 MCP aracının tamamı + 3 kabul edilmiş karar, Kartal 5/5 durak 195 dk, Marmaray Anadolu Yakası çalışma kafesi açıklama sorusu, Kadıköy 10 dk 0/3 `failed`, Ankara kapsam açıklaması) ve 6 adımlı canlı tarayıcı UX akışı doğrulandı.

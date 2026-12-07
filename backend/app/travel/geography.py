@@ -41,3 +41,37 @@ def same_region(candidate, area: str) -> bool:
     if candidate.district:
         return in_istanbul(candidate) and normalize(candidate.district) == normalize(district)
     return in_istanbul(candidate) and any(normalize(p) == normalize(district) for p in (candidate.address_label or '').split(','))
+
+
+def area_scale(area: str) -> str:
+    """Only an explicitly named city/district receives a broad search radius."""
+    term = normalize(area)
+    if term in {'istanbul', 'istanbulili', 'istanbulprovince'}:
+        return 'city'
+    if any(term in {normalize(d), normalize(d)+'ilcesi', normalize(d)+'istanbul', normalize(d)+'ilcesiistanbul'} for d in DISTRICTS):
+        return 'district'
+    return 'local'
+
+
+def area_radius(area: str, anchor=None) -> int:
+    scale = area_scale(area)
+    return 45000 if scale == 'city' else 8000 if scale == 'district' else 1500 if anchor and anchor.bounding_box else 750
+
+
+def distance_m(first, second) -> float:
+    from math import radians, sin, cos, asin, sqrt
+    a, b = radians(first.latitude), radians(second.latitude)
+    value = sin((b-a)/2)**2 + cos(a)*cos(b)*sin(radians(second.longitude-first.longitude)/2)**2
+    return 6371000*2*asin(sqrt(min(1, value)))
+
+
+def within_scope(candidate, area: str, anchor) -> bool:
+    if not same_region(candidate, area) or distance_m(candidate.coordinate, anchor.coordinate) > area_radius(area, anchor):
+        return False
+    if area_scale(area) == 'local':
+        if anchor.district and normalize(candidate.district or '') != normalize(anchor.district):
+            return False
+        if anchor.bounding_box:
+            west, south, east, north = anchor.bounding_box
+            return west <= candidate.coordinate.longitude <= east and south <= candidate.coordinate.latitude <= north
+    return True

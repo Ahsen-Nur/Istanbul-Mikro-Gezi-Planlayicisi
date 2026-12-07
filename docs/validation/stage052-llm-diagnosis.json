@@ -1,0 +1,64 @@
+{
+  "reference_commit": "ca002ed566405ed9b6e8e7feab8b363069b4cf53",
+  "configured_model": "gemini-3.1-flash-lite",
+  "provider_host": "generativelanguage.googleapis.com",
+  "configuration_modified": false,
+  "observed_minimal_request": {
+    "test": "minimal_after_error_parser_fix",
+    "request_bytes": 207,
+    "http_status": 503,
+    "provider_code": "503",
+    "provider_status": "UNAVAILABLE",
+    "response_bytes": 200,
+    "capacity_message_detected": true,
+    "quota_message_detected": false,
+    "seconds": 1.36
+  },
+  "model_list": {
+    "test": "models_list",
+    "http_status": 200,
+    "configured_model_listed": true,
+    "flash_candidates": [
+      "models/gemini-flash-latest",
+      "models/gemini-flash-lite-latest",
+      "models/gemini-2.5-flash",
+      "models/gemini-2.5-flash-lite",
+      "models/gemini-3-flash-preview",
+      "models/gemini-3.1-flash-lite-preview",
+      "models/gemini-3.1-flash-lite",
+      "models/gemini-3.5-flash",
+      "models/gemini-3.5-flash-lite",
+      "models/gemini-omni-flash-preview",
+      "models/gemini-omni-1.1-flash",
+      "models/gemini-omni-1.2-flash",
+      "models/gemini-3.6-flash",
+      "models/gemini-3.7-flash",
+      "models/gemini-3.8-flash"
+    ],
+    "seconds": 0.222
+  },
+  "http_settings": {
+    "connect_timeout_seconds": 5,
+    "read_timeout_seconds": 20,
+    "overall_timeout_seconds": 25,
+    "max_attempts": 2,
+    "redirects": false,
+    "proxy_environment_present": false
+  },
+  "diagnosis": "Current minimal generation fails with provider HTTP503/UNAVAILABLE and capacity/high-demand wording. No current 401/403/404/429 was observed; model listing succeeds. Historical read timeouts cannot all be attributed conclusively from this single observation.",
+  "code_fix": "Allowlisted error code/status parsing now supports one-item JSON list envelopes; raw error messages/details remain unlogged.",
+  "regression": {
+    "tests": 14,
+    "passed": 14,
+    "source_sha256": "516ba27a036e0fc87dd13dadf6a044326aaa8b2b41d64ea5c5b407b0efe5da42"
+  },
+  "three_live_scenarios_run": false,
+  "scenario_skip_reason": "Minimal current-model generation is not healthy; no full scenario requests were made.",
+  "alternative_generation_tested": false,
+  "permanent_model_or_provider_change": false,
+  "next_action_options": [
+    "Wait for current provider capacity recovery.",
+    "With user approval, test one listed compatible candidate before considering a permanent configuration change."
+  ],
+  "reference": "https://aistudio.google.com/docs/api-errors"
+}

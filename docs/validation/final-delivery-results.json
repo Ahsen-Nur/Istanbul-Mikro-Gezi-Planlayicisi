@@ -1,0 +1,634 @@
+{
+  "schema_version": 1,
+  "validation_date": "2026-12-07",
+  "reference_commit": "ca002ed566405ed9b6e8e7feab8b363069b4cf53",
+  "branch": "codex/final-integration",
+  "live_llm_model": "gemini-3.5-flash-lite",
+  "llm_provider_host": "generativelanguage.googleapis.com",
+  "test_layers": {
+    "backend_unit_and_controlled_mcp_stdio": {
+      "command": "PYTHONPATH=backend .venv/bin/python -m unittest discover -s backend/tests -v",
+      "unique_tests": 108,
+      "passed": 107,
+      "skipped": 1,
+      "failed": 0,
+      "scope": "Mock/kontrollü LLM ve HTTP sağlayıcı yanıtları; gerçek FastMCP stdio protokol oturumu."
+    },
+    "isolated_postgresql_integration": {
+      "command": "POSTGRES_DB=mikro_gezi_stage04_test NLP_TEST_POSTGRES=1 PYTHONPATH=backend .venv/bin/python -m unittest discover -s backend/tests -p test_planner_api.py -k test_saved_plan_and_immutable_revision_with_safe_tool_calls -v",
+      "database": "mikro_gezi_stage04_test",
+      "port": 5433,
+      "alembic_head": "0004 (head)",
+      "alembic_check": "No new upgrade operations detected.",
+      "unique_tests": 1,
+      "passed": 1,
+      "failed": 0,
+      "scope": "Gerçek PostgreSQL 17 kalıcılık, değişmez revizyon zinciri, tool_calls ve agent_trace kaydı; kontrollü LLM/sağlayıcı."
+    },
+    "backend_total_unique": {
+      "unique_tests": 108,
+      "passed": 108,
+      "failed": 0
+    },
+    "frontend_playwright_chromium": {
+      "command": "npm --prefix frontend test",
+      "unique_tests": 10,
+      "passed": 10,
+      "failed": 0,
+      "scope": "Gerçek Chromium ve Vite test sunucusu; mock REST ve harita karoları."
+    },
+    "frontend_typecheck_and_production_build": {
+      "command": "npm --prefix frontend run build",
+      "typescript_check": "passed (tsc --noEmit)",
+      "production_build": "passed (vite build)"
+    },
+    "real_mcp_protocol_probe": {
+      "discovered_tool_count": 6,
+      "discovered_tools": [
+        "search_places",
+        "geocode_location",
+        "get_place_details",
+        "get_route",
+        "validate_itinerary",
+        "find_alternatives"
+      ],
+      "valid_call_tool": "validate_itinerary",
+      "valid_call_succeeded": true,
+      "invalid_call_tool": "get_route (empty coordinates)",
+      "invalid_call_is_error": true
+    }
+  },
+  "service_health": {
+    "backend_health_status": 200,
+    "backend_health_body": {
+      "status": "ok"
+    },
+    "swagger_status": 200,
+    "frontend_status": 200
+  },
+  "live_functional_scenarios": [
+    {
+      "scenario_id": 1,
+      "request": "Selam!",
+      "http_status": 200,
+      "elapsed_seconds": 0.01,
+      "kind": "answer",
+      "plan_status": null,
+      "run_id": null,
+      "run_status": null,
+      "goal_met": null,
+      "requested_stop_count": null,
+      "actual_stop_count": 0,
+      "missing_stop_count": 0,
+      "candidates_count": 0,
+      "estimated_duration_minutes": null,
+      "route_legs_count": 0,
+      "venue_names": [],
+      "districts": [],
+      "canonical_categories": [],
+      "tool_call_count": 0,
+      "tool_counts": {},
+      "selector_status": null,
+      "selector_fallback_reason": null,
+      "decisions": [],
+      "searches": [],
+      "budget_rejection_count": 0,
+      "validation_codes": [],
+      "functional_evaluation": "Araçsız selam yanıtlandı (0 MCP çağrısı)."
+    },
+    {
+      "scenario_id": 2,
+      "request": "Fatih ilçesindeki kafeleri listele.",
+      "http_status": 200,
+      "elapsed_seconds": 13.01,
+      "kind": "locations",
+      "plan_status": null,
+      "run_id": "e392c468-d98c-4a1c-b2b0-a184ca2b6644",
+      "run_status": "succeeded",
+      "goal_met": null,
+      "requested_stop_count": null,
+      "actual_stop_count": 0,
+      "missing_stop_count": 0,
+      "candidates_count": 5,
+      "estimated_duration_minutes": null,
+      "route_legs_count": 0,
+      "venue_names": [
+        "Starbucks",
+        "Eylül Cafe",
+        "Türkistan Kültür Evi - Kitap & Kahve",
+        "Espresso House",
+        "Ilter's Coffee"
+      ],
+      "districts": [
+        "Fatih"
+      ],
+      "canonical_categories": [],
+      "tool_call_count": 1,
+      "tool_counts": {
+        "search_places": 1
+      },
+      "selector_status": "not_used",
+      "selector_fallback_reason": null,
+      "decisions": [],
+      "searches": [],
+      "budget_rejection_count": 0,
+      "validation_codes": [],
+      "functional_evaluation": "Tek search_places çağrısıyla Fatih ilçesinden 5 gerçek kafe listelendi; rota zorlanmadı, doğrulanamayan özellikler açıkça belirtildi."
+    },
+    {
+      "scenario_id": 3,
+      "request": "Sultanahmet'te yürüyerek gezebileceğim, tarihi yapılardan oluşan 3 duraklı ve 3 saatlik bir gezi planla.",
+      "http_status": 200,
+      "elapsed_seconds": 12.83,
+      "kind": "plan",
+      "plan_status": "partial",
+      "run_id": "9e15cfff-e97e-4dfe-a9ce-445241c1c135",
+      "run_status": "succeeded",
+      "goal_met": false,
+      "requested_stop_count": 3,
+      "actual_stop_count": 3,
+      "missing_stop_count": 0,
+      "candidates_count": 0,
+      "estimated_duration_minutes": 99,
+      "route_legs_count": 2,
+      "venue_names": [
+        "Magnaura Sarayı",
+        "Cankurtaran Mescidi",
+        "Bizans Lahdi"
+      ],
+      "districts": [
+        "Fatih"
+      ],
+      "canonical_categories": [
+        "historic",
+        "historic",
+        "historic"
+      ],
+      "tool_call_count": 11,
+      "tool_counts": {
+        "geocode_location": 1,
+        "search_places": 1,
+        "find_alternatives": 1,
+        "get_route": 4,
+        "get_place_details": 3,
+        "validate_itinerary": 1
+      },
+      "selector_status": "active",
+      "selector_fallback_reason": null,
+      "decisions": [
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "search_places",
+          "reason": "Sultanahmet'teki tarihi yapıları arıyorum.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "find_alternatives",
+          "reason": "Tarihi yapı alternatiflerini değerlendir.",
+          "done": false
+        }
+      ],
+      "searches": [
+        {
+          "tool_name": "search_places",
+          "query": "Sultanahmet tarihi yapı",
+          "candidate_count": 8,
+          "eligible_candidate_count": 8,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "find_alternatives",
+          "query": "Sultanahmet tarihi yapı",
+          "candidate_count": 5,
+          "eligible_candidate_count": 5,
+          "status": "succeeded"
+        }
+      ],
+      "budget_rejection_count": 0,
+      "validation_codes": [
+        "hours_unknown"
+      ],
+      "functional_evaluation": "Sultanahmet sınır kutusu ve <=1500m çevrede yalnızca historic kategorisinde 3/3 durak (99 dk <= 180 dk), 2 yürüyüş etabı, 11 MCP çağrısı ve 2 kabul edilmiş dinamik Gemini kararı; çalışma saatleri bilinmediği için partial."
+    },
+    {
+      "scenario_id": 4,
+      "request": "Kadıköy'de iki saatlik, üç duraklı sahil ve kafe gezisi planla.",
+      "http_status": 200,
+      "elapsed_seconds": 21.12,
+      "kind": "plan",
+      "plan_status": "partial",
+      "run_id": "2bd9ab06-ba7d-4354-bb7b-021c8efc2f5a",
+      "run_status": "succeeded",
+      "goal_met": false,
+      "requested_stop_count": 3,
+      "actual_stop_count": 3,
+      "missing_stop_count": 0,
+      "candidates_count": 0,
+      "estimated_duration_minutes": 115,
+      "route_legs_count": 2,
+      "venue_names": [
+        "Caddebostan Plajı",
+        "Beltur Caddebostan Sahil Kafe",
+        "Les Calins Compagnie des Cafe"
+      ],
+      "districts": [
+        "Kadiköy"
+      ],
+      "canonical_categories": [
+        "beach",
+        "cafe",
+        "cafe"
+      ],
+      "tool_call_count": 12,
+      "tool_counts": {
+        "geocode_location": 1,
+        "search_places": 2,
+        "get_route": 4,
+        "find_alternatives": 1,
+        "get_place_details": 3,
+        "validate_itinerary": 1
+      },
+      "selector_status": "active",
+      "selector_fallback_reason": null,
+      "decisions": [
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "search_places",
+          "reason": "Kadıköy sahili için mekân araması yapılıyor.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "search_places",
+          "reason": "Kadıköy'de kafe durakları için arama yapılıyor.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "find_alternatives",
+          "reason": "Yeterli kafe havuzunu değerlendirmek için alternatifler aranıyor.",
+          "done": false
+        }
+      ],
+      "searches": [
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy sahil",
+          "candidate_count": 1,
+          "eligible_candidate_count": 1,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy kafe",
+          "candidate_count": 7,
+          "eligible_candidate_count": 7,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "find_alternatives",
+          "query": "Kadıköy kafe",
+          "candidate_count": 5,
+          "eligible_candidate_count": 5,
+          "status": "succeeded"
+        }
+      ],
+      "budget_rejection_count": 0,
+      "validation_codes": [
+        "hours_unknown"
+      ],
+      "functional_evaluation": "Kadıköy ilçesinde sahil (Caddebostan Plajı) ve kafe (2 durak) karma kategoride 3/3 durak (115 dk <= 120 dk), 6 MCP aracının tamamı kullanılarak 12 çağrı ve 3 kabul edilmiş dinamik Gemini kararı; çalışma saatleri bilinmediği için partial."
+    },
+    {
+      "scenario_id": 5,
+      "request": "Kartal'da beş duraklı bir gezi planla.",
+      "http_status": 200,
+      "elapsed_seconds": 6.47,
+      "kind": "plan",
+      "plan_status": "partial",
+      "run_id": "4cb7016d-2f98-41fd-8495-c7a25bfcf248",
+      "run_status": "succeeded",
+      "goal_met": false,
+      "requested_stop_count": 5,
+      "actual_stop_count": 5,
+      "missing_stop_count": 0,
+      "candidates_count": 0,
+      "estimated_duration_minutes": 195,
+      "route_legs_count": 4,
+      "venue_names": [
+        "Fatih Sultan Mehmet Parkı",
+        "Şehit Ayhan Saklı Parkı",
+        "Şehit Oktay Karakelle Parkı",
+        "Hoca Ahmet Yesevi Parkı",
+        "Çitlembik Parkı"
+      ],
+      "districts": [
+        "Kartal"
+      ],
+      "canonical_categories": [
+        "park",
+        "park",
+        "park",
+        "park",
+        "park"
+      ],
+      "tool_call_count": 13,
+      "tool_counts": {
+        "geocode_location": 1,
+        "search_places": 1,
+        "find_alternatives": 1,
+        "get_place_details": 5,
+        "get_route": 4,
+        "validate_itinerary": 1
+      },
+      "selector_status": "active",
+      "selector_fallback_reason": null,
+      "decisions": [
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "search_places",
+          "reason": "Kartal'daki parkları aramak için ilk sorguyu çalıştırıyorum.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "find_alternatives",
+          "reason": "Kartal park kategorisindeki alternatif havuzunu değerlendiriyoruz.",
+          "done": false
+        }
+      ],
+      "searches": [
+        {
+          "tool_name": "search_places",
+          "query": "Kartal park",
+          "candidate_count": 9,
+          "eligible_candidate_count": 9,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "find_alternatives",
+          "query": "Kartal park",
+          "candidate_count": 5,
+          "eligible_candidate_count": 5,
+          "status": "succeeded"
+        }
+      ],
+      "budget_rejection_count": 0,
+      "validation_codes": [
+        "hours_unknown"
+      ],
+      "functional_evaluation": "Kartal ilçesinde 5/5 benzersiz durak (195 dk, 4 yürüyüş etabı), 13 MCP çağrısı ve 2 kabul edilmiş dinamik Gemini kararı; çalışma saatleri bilinmediği için partial."
+    },
+    {
+      "scenario_id": 6,
+      "request": "5-6 saat kadar çalışabileceğim, prize erişimi kolay olan, ulaşımı Marmaray üzerinde Anadolu Yakası kafeleri?",
+      "http_status": 200,
+      "elapsed_seconds": 0.84,
+      "kind": "clarification",
+      "plan_status": null,
+      "run_id": null,
+      "run_status": null,
+      "goal_met": null,
+      "requested_stop_count": null,
+      "actual_stop_count": 0,
+      "missing_stop_count": 0,
+      "candidates_count": 0,
+      "estimated_duration_minutes": null,
+      "route_legs_count": 0,
+      "venue_names": [],
+      "districts": [],
+      "canonical_categories": [],
+      "tool_call_count": 0,
+      "tool_counts": {},
+      "selector_status": null,
+      "selector_fallback_reason": null,
+      "decisions": [],
+      "searches": [],
+      "budget_rejection_count": 0,
+      "validation_codes": [],
+      "functional_evaluation": "5-6 saat çalışma süresi gezi bütçesiyle karıştırılmadı; Marmaray üzerinde somut istasyon/ilçe soruldu ve hat yakınlığı/priz/uzun süreli çalışma özelliklerinin doğrulanmadığı dürüstçe belirtildi."
+    },
+    {
+      "scenario_id": 7,
+      "request": "Kadıköy'de 10 dakikada üç duraklı gezi planla.",
+      "http_status": 200,
+      "elapsed_seconds": 15.02,
+      "kind": "plan",
+      "plan_status": "failed",
+      "run_id": "f58ad58f-3365-45b0-bdbd-478e0b7e1ff7",
+      "run_status": "failed",
+      "goal_met": false,
+      "requested_stop_count": 3,
+      "actual_stop_count": 0,
+      "missing_stop_count": 3,
+      "candidates_count": 0,
+      "estimated_duration_minutes": null,
+      "route_legs_count": 0,
+      "venue_names": [],
+      "districts": [],
+      "canonical_categories": [],
+      "tool_call_count": 16,
+      "tool_counts": {
+        "geocode_location": 1,
+        "search_places": 9,
+        "find_alternatives": 6
+      },
+      "selector_status": "fallback",
+      "selector_fallback_reason": "decision_limit",
+      "decisions": [
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "search_places",
+          "reason": "Kadıköy tarihi yapı araması başlatılıyor.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "find_alternatives",
+          "reason": "Tarihi yapı havuzundaki süre aşımı nedeniyle alternatif tarihi yapılar arıyoruz.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "search_places",
+          "reason": "Kadıköy müze seçenekleri aranıyor.",
+          "done": false
+        }
+      ],
+      "searches": [
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy tarihi yapı",
+          "candidate_count": 6,
+          "eligible_candidate_count": 6,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "find_alternatives",
+          "query": "Kadıköy tarihi yapı",
+          "candidate_count": 3,
+          "eligible_candidate_count": 3,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy müze",
+          "candidate_count": 4,
+          "eligible_candidate_count": 4,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "find_alternatives",
+          "query": "Kadıköy müze",
+          "candidate_count": 3,
+          "eligible_candidate_count": 3,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy park",
+          "candidate_count": 8,
+          "eligible_candidate_count": 8,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "find_alternatives",
+          "query": "Kadıköy park",
+          "candidate_count": 7,
+          "eligible_candidate_count": 7,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy kafe",
+          "candidate_count": 8,
+          "eligible_candidate_count": 8,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "find_alternatives",
+          "query": "Kadıköy kafe",
+          "candidate_count": 7,
+          "eligible_candidate_count": 7,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy bahçe",
+          "candidate_count": 8,
+          "eligible_candidate_count": 8,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy sanat galerisi",
+          "candidate_count": 2,
+          "eligible_candidate_count": 2,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy cami",
+          "candidate_count": 9,
+          "eligible_candidate_count": 9,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "find_alternatives",
+          "query": "Kadıköy cami",
+          "candidate_count": 8,
+          "eligible_candidate_count": 8,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy manzara noktası",
+          "candidate_count": 0,
+          "eligible_candidate_count": 0,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy anıt",
+          "candidate_count": 6,
+          "eligible_candidate_count": 6,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "find_alternatives",
+          "query": "Kadıköy sanat galerisi",
+          "candidate_count": 1,
+          "eligible_candidate_count": 1,
+          "status": "succeeded"
+        }
+      ],
+      "budget_rejection_count": 80,
+      "validation_codes": [],
+      "functional_evaluation": "10 dakikalık yetersiz süre bütçesinde 16 MCP keşif çağrısı ve 3 kabul edilmiş dinamik Gemini kararı sonrası 80 aday süre bütçesi kontrolünde elendi; 0/3 durakla failed döndü, hatalı başarı iddiası yapılmadı."
+    },
+    {
+      "scenario_id": 8,
+      "request": "Ankara'da üç duraklı gezi planla.",
+      "http_status": 200,
+      "elapsed_seconds": 3.16,
+      "kind": "answer",
+      "plan_status": null,
+      "run_id": null,
+      "run_status": null,
+      "goal_met": null,
+      "requested_stop_count": null,
+      "actual_stop_count": 0,
+      "missing_stop_count": 0,
+      "candidates_count": 0,
+      "estimated_duration_minutes": null,
+      "route_legs_count": 0,
+      "venue_names": [],
+      "districts": [],
+      "canonical_categories": [],
+      "tool_call_count": 0,
+      "tool_counts": {},
+      "selector_status": null,
+      "selector_fallback_reason": null,
+      "decisions": [],
+      "searches": [],
+      "budget_rejection_count": 0,
+      "validation_codes": [],
+      "functional_evaluation": "İstanbul dışı (Ankara) gezi isteği araç çağrılmadan kapsam açıklamasıyla karşılandı."
+    }
+  ],
+  "live_browser_ux_verification": {
+    "origin": "http://127.0.0.1:5173",
+    "console_errors": 0,
+    "failed_http_requests": 0,
+    "verified_flows": [
+      "Varsayılan durak sayısı İsteğimden belirle olarak doğrulandı.",
+      "Sultanahmet 3 duraklı 3 saatlik tarihî yapı planı: Taslak plan (partial), 3/3 durak, Zorunlu tür: Tarihî yapı, Yaklaşık 99 dk, 3 Leaflet marker, 2 SVG rota çizgisi, OpenStreetMap atfı.",
+      "Planlama araçları panelinde 2 kabul edilmiş Gemini kararı ve 11 başarılı MCP çağrısı görünür.",
+      "Favoriye ekle / Favoriden çıkar ve Favori gezi rotaları listesi doğrulandı.",
+      "Doğal dilde plan revizyonu (Planı değiştir -> Planı güncelle) hatasız çalıştı.",
+      "Kadıköy 10 dakikalık 3 durak isteğinde Plan oluşturulamadı (failed), 0/3 durak ve bütçe gerekçesi gösterildi; önceki Sultanahmet durakları ve harita işaretçileri yeni sonuca karışmadı.",
+      "Favori listesinden önceki Sultanahmet planı, harita rotası ve 11 MCP çağrı izi veritabanından eksiksiz geri yüklendi."
+    ]
+  }
+}

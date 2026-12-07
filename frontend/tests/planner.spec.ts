@@ -246,3 +246,68 @@ test('kabul edilen agent kararları ve doğrulanamayan özellikler gösterilir',
   await expect(page.getByRole('list', { name: 'Agent kararları' })).toContainText('Kabul edildi · find_alternatives')
   await expect(page.getByText('Priz: Doğrulanmadı', { exact: true })).toHaveCount(2)
 })
+
+test('zorunlu kategori kullanıcıya anlaşılır gösterilir', async ({ page }) => {
+  await page.route('**/api/v1/plans', route => route.fulfill({ json: {
+    ...itinerary, preferences: { required_categories: ['historic'], target_stop_count: 3 },
+  } }))
+  await page.route('**/api/v1/agent-runs/run-test/tool-calls', route => route.fulfill({ json: { tool_calls: [] } }))
+  await page.goto('/')
+  await page.getByLabel('Nasıl bir gezi istiyorsun?').fill('Tarihi yapılardan oluşan üç duraklı gezi.')
+  await page.getByRole('button', { name: 'Gezi planı oluştur' }).click()
+  await expect(page.getByText('Zorunlu tür: Tarihî yapı', { exact: true })).toBeVisible()
+})
+
+test('yeni başarısız istek önceki plan duraklarını ekranda bırakmaz', async ({ page }) => {
+  let attempt = 0
+  await page.route('**/api/v1/plans', async (route) => {
+    attempt += 1
+    if (attempt === 1 || attempt === 3) {
+      await route.fulfill({ json: itinerary })
+      return
+    }
+    if (attempt === 2) {
+      await route.fulfill({
+        json: {
+          ...base,
+          kind: 'plan',
+          status: 'failed',
+          plan_id: 'failed-plan',
+          requested_stop_count: 3,
+          missing_stop_count: 3,
+          message: 'Uygun mekân adayı bulunamadı.',
+          shortfall_reasons: ['Süre bütçesi nedeniyle uygun adaylar plana eklenmedi.'],
+        },
+      })
+      return
+    }
+    await route.fulfill({
+      status: 503,
+      json: { error: { code: 'llm_unavailable', message: 'Dil modeli şu anda kullanılamıyor.' } },
+    })
+  })
+  await page.route('**/api/v1/agent-runs/run-test/tool-calls', (route) => route.fulfill({ json: { tool_calls: [] } }))
+
+  await page.goto('/')
+  await page.getByLabel('Nasıl bir gezi istiyorsun?').fill('Moda yürüyüşü planla.')
+  await page.getByRole('button', { name: 'Gezi planı oluştur' }).click()
+  await expect(page.getByText('Test rotası hazır.')).toBeVisible()
+  await expect(page.locator('.leaflet-marker-icon')).toHaveCount(2)
+
+  await page.getByLabel('Nasıl bir gezi istiyorsun?').fill('Kadıköyde 10 dakikada 3 durak.')
+  await page.getByRole('button', { name: 'Gezi planı oluştur' }).click()
+  await expect(page.getByText('Plan oluşturulamadı')).toBeVisible()
+  await expect(page.getByText('Uygun mekân adayı bulunamadı.')).toBeVisible()
+  await expect(page.getByText('Test rotası hazır.')).not.toBeVisible()
+  await expect(page.locator('.leaflet-marker-icon')).toHaveCount(0)
+
+  await page.getByLabel('Nasıl bir gezi istiyorsun?').fill('Tekrar Moda yürüyüşü planla.')
+  await page.getByRole('button', { name: 'Gezi planı oluştur' }).click()
+  await expect(page.getByText('Test rotası hazır.')).toBeVisible()
+
+  await page.getByLabel('Nasıl bir gezi istiyorsun?').fill('Servis hatası testi.')
+  await page.getByRole('button', { name: 'Gezi planı oluştur' }).click()
+  await expect(page.getByRole('alert')).toContainText('Dil modeli şu anda kullanılamıyor.')
+  await expect(page.getByText('Test rotası hazır.')).not.toBeVisible()
+  await expect(page.locator('.leaflet-marker-icon')).toHaveCount(0)
+})

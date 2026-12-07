@@ -1,0 +1,353 @@
+{
+  "reference_commit": "ca002ed566405ed9b6e8e7feab8b363069b4cf53",
+  "branch": "codex/final-integration",
+  "changes_uncommitted": true,
+  "live_model": "gemini-3.1-flash-lite",
+  "live_attempts": [
+    {
+      "phase": "before",
+      "case": 1,
+      "request": "Sultanahmet'te yürüyerek gezebileceğim, tarihi yapılardan oluşan 3 duraklı ve 3 saatlik bir gezi planla.",
+      "elapsed_seconds": 45.32,
+      "http_status": 200,
+      "error_code": null,
+      "kind": "plan",
+      "plan_status": "partial",
+      "requested_stops": 3,
+      "actual_stops": 2,
+      "estimated_trip_minutes": 141,
+      "venue_names": [
+        "Sultanahmet Meydanı",
+        "AK Bank Sanat Galerisi"
+      ],
+      "tool_counts": {
+        "geocode_location": 1,
+        "search_places": 8,
+        "find_alternatives": 3,
+        "get_route": 3,
+        "get_place_details": 2,
+        "validate_itinerary": 1
+      },
+      "tool_call_count": 18,
+      "selector_fallback_reason": "llm_timeout",
+      "decisions": [],
+      "validation_codes": [
+        "category_preference",
+        "hours_unknown"
+      ]
+    },
+    {
+      "phase": "before",
+      "case": 2,
+      "request": "5-6 saat kadar çalışabileceğim, prize erişimi kolay olan, ulaşımı Marmaray üzerinde Anadolu Yakası kafeleri?",
+      "elapsed_seconds": 20.08,
+      "http_status": 503,
+      "error_code": "llm_timeout",
+      "kind": null,
+      "plan_status": null,
+      "requested_stops": null,
+      "actual_stops": 0,
+      "estimated_trip_minutes": null,
+      "venue_names": [],
+      "tool_counts": {},
+      "tool_call_count": 0,
+      "selector_fallback_reason": null,
+      "decisions": [],
+      "validation_codes": []
+    },
+    {
+      "phase": "after",
+      "case": 1,
+      "request": "Sultanahmet'te yürüyerek gezebileceğim, tarihi yapılardan oluşan 3 duraklı ve 3 saatlik bir gezi planla.",
+      "elapsed_seconds": 20.15,
+      "http_status": 503,
+      "error_code": "llm_timeout",
+      "kind": null,
+      "plan_status": null,
+      "requested_stops": null,
+      "actual_stops": 0,
+      "estimated_trip_minutes": null,
+      "venue_names": [],
+      "tool_counts": {},
+      "tool_call_count": 0,
+      "selector_fallback_reason": null,
+      "decisions": [],
+      "validation_codes": []
+    },
+    {
+      "phase": "after",
+      "case": 2,
+      "request": "5-6 saat kadar çalışabileceğim, prize erişimi kolay olan, ulaşımı Marmaray üzerinde Anadolu Yakası kafeleri?",
+      "elapsed_seconds": 20.11,
+      "http_status": 503,
+      "error_code": "llm_timeout",
+      "kind": null,
+      "plan_status": null,
+      "requested_stops": null,
+      "actual_stops": 0,
+      "estimated_trip_minutes": null,
+      "venue_names": [],
+      "tool_counts": {},
+      "tool_call_count": 0,
+      "selector_fallback_reason": null,
+      "decisions": [],
+      "validation_codes": []
+    },
+    {
+      "phase": "after",
+      "case": 3,
+      "request": "Kadıköy'de iki saatlik, üç duraklı bir sahil ve kafe gezisi planla.",
+      "elapsed_seconds": 20.11,
+      "http_status": 503,
+      "error_code": "llm_timeout",
+      "kind": null,
+      "plan_status": null,
+      "requested_stops": null,
+      "actual_stops": 0,
+      "estimated_trip_minutes": null,
+      "venue_names": [],
+      "tool_counts": {},
+      "tool_call_count": 0,
+      "selector_fallback_reason": null,
+      "decisions": [],
+      "validation_codes": []
+    },
+    {
+      "phase": "after",
+      "case": 4,
+      "request": "Kartal'da beş duraklı bir gezi planla.",
+      "elapsed_seconds": 20.09,
+      "http_status": 503,
+      "error_code": "llm_timeout",
+      "kind": null,
+      "plan_status": null,
+      "requested_stops": null,
+      "actual_stops": 0,
+      "estimated_trip_minutes": null,
+      "venue_names": [],
+      "tool_counts": {},
+      "tool_call_count": 0,
+      "selector_fallback_reason": null,
+      "decisions": [],
+      "validation_codes": []
+    },
+    {
+      "phase": "extra_attempt",
+      "case": 3,
+      "request": "Kadıköy'de iki saatlik, üç duraklı bir sahil ve kafe gezisi planla.",
+      "elapsed_seconds": 36.21,
+      "http_status": 200,
+      "error_code": null,
+      "kind": "plan",
+      "plan_status": "partial",
+      "requested_stops": 3,
+      "actual_stops": 3,
+      "estimated_trip_minutes": 110,
+      "venue_names": [
+        "Dayz coffee",
+        "Çetin Emeç ve Demokrasi Parkı",
+        "Atatürk ve İnönü Heykeli"
+      ],
+      "tool_counts": {
+        "geocode_location": 1,
+        "search_places": 7,
+        "get_route": 4,
+        "find_alternatives": 1,
+        "get_place_details": 3,
+        "validate_itinerary": 1
+      },
+      "tool_call_count": 17,
+      "selector_fallback_reason": "llm_timeout",
+      "decisions": [],
+      "validation_codes": [
+        "category_preference",
+        "hours_unknown"
+      ]
+    },
+    {
+      "phase": "extra_attempt",
+      "case": 4,
+      "request": "Kartal'da beş duraklı bir gezi planla.",
+      "elapsed_seconds": 8.85,
+      "http_status": 503,
+      "error_code": "llm_unavailable",
+      "kind": null,
+      "plan_status": null,
+      "requested_stops": null,
+      "actual_stops": 0,
+      "estimated_trip_minutes": null,
+      "venue_names": [],
+      "tool_counts": {},
+      "tool_call_count": 0,
+      "selector_fallback_reason": null,
+      "decisions": [],
+      "validation_codes": []
+    }
+  ],
+  "component_checks": [
+    {
+      "component": "search_places via real MCP",
+      "source_file": "scoped-discovery-final.json",
+      "elapsed_seconds": 1.51,
+      "source": "heigit-poi",
+      "candidate_count": 8,
+      "venues": [
+        {
+          "name": "Magnaura Sarayı",
+          "district": "Fatih",
+          "categories": [
+            "historic=ruins",
+            "historic",
+            "ruins"
+          ]
+        },
+        {
+          "name": "Cankurtaran Mescidi",
+          "district": "Fatih",
+          "categories": [
+            "historic=ruins",
+            "historic",
+            "ruins"
+          ]
+        },
+        {
+          "name": "Bizans Lahdi",
+          "district": "Fatih",
+          "categories": [
+            "historic=memorial",
+            "historic",
+            "memorial"
+          ]
+        },
+        {
+          "name": "Sahabe-i Kiramdan Abdurrahman Şami Türbesi",
+          "district": "Fatih",
+          "categories": [
+            "historic=tomb",
+            "historic",
+            "tomb"
+          ]
+        },
+        {
+          "name": "Bukoleon Sarayı Kalıntıları",
+          "district": "Fatih",
+          "categories": [
+            "historic=archaeological_site",
+            "historic",
+            "archaeological_site"
+          ]
+        },
+        {
+          "name": "Hasan Baba Kabri",
+          "district": "Fatih",
+          "categories": [
+            "historic=tomb",
+            "historic",
+            "tomb"
+          ]
+        },
+        {
+          "name": "Nimelceyş Kabiri",
+          "district": "Fatih",
+          "categories": [
+            "historic=tomb",
+            "historic",
+            "tomb"
+          ]
+        },
+        {
+          "name": "Nimelceyş Kabiri",
+          "district": "Fatih",
+          "categories": [
+            "historic=tomb",
+            "historic",
+            "tomb"
+          ]
+        }
+      ],
+      "scope": "provider neighbourhood bounding box plus 1500m cap; all returned candidates independently filtered"
+    },
+    {
+      "component": "search_places via real MCP",
+      "source_file": "coast-release-probe.json",
+      "elapsed_seconds": 10.72,
+      "source": "heigit-poi",
+      "candidate_count": 1,
+      "venues": [
+        {
+          "name": "Caddebostan Plajı",
+          "district": "Kadiköy",
+          "categories": [
+            "natural=beach",
+            "beach"
+          ]
+        }
+      ],
+      "scope": "existing district discovery order restored; full Gemini scenario not repeated after this correction"
+    }
+  ],
+  "automatic_checks": [
+    {
+      "source": "backend-verified.log",
+      "source_sha256": "a52bdd416484acdb3bdcddc2cdbe3e5c2aaeec6b4f8bf4640d007e063255731c",
+      "tests": 77,
+      "passed": 77
+    },
+    {
+      "source": "model-tests.log",
+      "source_sha256": "a7cf5b2dad3c0adfe5704e69ccfcc3b61642a7b6d66f19f1ec367fea5e86deae",
+      "tests": 10,
+      "passed": 10
+    },
+    {
+      "source": "quality-release.log",
+      "source_sha256": "9443d2beec9f27d87c607c1f05994f577abe4e4205667d65541f3be6e013e3dc",
+      "tests": 14,
+      "passed": 14
+    },
+    {
+      "source": "frontend.log",
+      "source_sha256": "5b02da0aaa581d0ffeb2464570fc7913ef361fea18fbc3ad79a4c82b21518635",
+      "tests": 9,
+      "passed": 9
+    },
+    {
+      "source": "build.log",
+      "source_sha256": "70372c25bf924adea7db6d004dfe8386bf3581bb9c6af15ff78d84c2c6d4ed2d",
+      "typescript": "passed",
+      "production_build": "passed"
+    }
+  ],
+  "new_backend_regression_tests": 12,
+  "interpretation": [
+    "Provider timeouts are not successful functional results.",
+    "After attempts A/B failed before MCP at LLM intent extraction; initial A reproduced wrong geographic/category result.",
+    "C extra attempt produced 3/3 stops in 110 minutes but lacked verified coast category; final discovery ordering correction was checked via actual MCP only.",
+    "D was not revalidated successfully because model timed out/unavailable.",
+    "Automatic tests control the LLM/provider; actual stdio protocol is exercised in planner/MCP tests.",
+    "No per-scenario full live call exceeded two attempts. Initial reproduction counts for A/B are included.",
+    "No complete final end-to-end success is claimed for A/B/C/D.",
+    "Existing runtime timeouts, tool limits, secrets and database schema were not changed."
+  ],
+  "provider_reference": "https://giscience.github.io/openrouteservice/api-reference/endpoints/poi/",
+  "changed_files": [
+    "backend/app/mcp_server.py",
+    "backend/app/planner.py",
+    "backend/app/planning_contracts.py",
+    "backend/app/planning_llm.py",
+    "backend/app/travel/contracts.py",
+    "backend/app/travel/discovery.py",
+    "backend/app/travel/geography.py",
+    "backend/app/travel/heigit.py",
+    "backend/app/travel/osm.py",
+    "backend/app/travel/validation.py",
+    "backend/tests/test_functional_quality.py",
+    "backend/tests/test_mcp_tools.py",
+    "backend/tests/test_planner_api.py",
+    "docs/integration-validation.md",
+    "docs/validation/stage051-results.json",
+    "frontend/src/PlanDetails.tsx",
+    "frontend/src/api.ts",
+    "frontend/tests/planner.spec.ts"
+  ]
+}

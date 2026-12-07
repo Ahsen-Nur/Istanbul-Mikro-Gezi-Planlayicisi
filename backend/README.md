@@ -65,7 +65,7 @@ Arama ve rota araçları için HeiGIT anahtarını yerel `.env` dosyasına veya 
 
 ## Agent ve REST API
 
-Yerel `.env` dosyasına JSON mode destekleyen OpenAI uyumlu bir model sağlayıcısının `LLM_API_KEY` değerini ekleyin. `LLM_BASE_URL` ve `LLM_MODEL` ile sağlayıcı ve model seçilebilir. Canlı mekân ve rota sorgularında ayrıca `ORS_API_KEY` kullanılır. [Chat Completions API](https://developers.openai.com/api/reference/resources/chat)
+Yerel `.env` dosyasına JSON mode destekleyen OpenAI uyumlu bir model sağlayıcısının `LLM_API_KEY` değerini ekleyin. `LLM_BASE_URL` ve `LLM_MODEL` ile sağlayıcı ve model seçilebilir (nihai canlı doğrulamada `LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai` ve `LLM_MODEL=gemini-3.5-flash-lite` kullanılmıştır). Canlı mekân ve rota sorgularında ayrıca `ORS_API_KEY` kullanılır. [Chat Completions API](https://developers.openai.com/api/reference/resources/chat)
 
 Depo kökünde `bash dev.sh` çalıştırın. Komut PostgreSQL’i açar ve `0004_agent_run_trace` dâhil migration zincirinin head sürümünü uygular. Ardından [yerel OpenAPI arayüzü](http://127.0.0.1:8000/docs) üzerinden uçları deneyin. Bir selam isteği yapılandırılmış bir model veya harici servis gerektirmez.
 

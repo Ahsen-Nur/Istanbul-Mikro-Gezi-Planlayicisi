@@ -40,7 +40,7 @@ Ders demosunda hem canlı servis akışı hem tekrarlanabilir test senaryoları 
 | Veritabanı | [PostgreSQL](https://www.postgresql.org/docs/current/), [SQLAlchemy](https://docs.sqlalchemy.org/) ve [Alembic](https://alembic.sqlalchemy.org/) |
 | Harita | [Leaflet](https://leafletjs.com/reference.html) ve [OpenStreetMap](https://www.openstreetmap.org/copyright) |
 | Rota ve konum | [openrouteservice](https://giscience.github.io/openrouteservice/api-reference/) adaptörü |
-| Dil modeli | Sunucu tarafında yapılandırılabilen gerçek bir LLM sağlayıcısı |
+| Dil modeli | Sunucu tarafında yapılandırılabilen gerçek bir LLM sağlayıcısı (canlı doğrulama: Google Gemini `gemini-3.5-flash-lite`) |
 
 ## Kurulum ve çalıştırma
 
@@ -52,7 +52,7 @@ cp -n .env.example .env
 bash dev.sh
 ```
 
-`.env` zaten varsa koruyun; örnek dosyadaki boş servis anahtarları canlı planlama sağlamaz. `LLM_BASE_URL` ve `LLM_MODEL` seçtiğiniz sağlayıcıyla uyumlu olmalıdır. Yerelde 5432 başka bir projede kullanılıyorsa `POSTGRES_PORT=5433` seçin; mevcut kurulumumuz 5433 kullanır.
+`.env` zaten varsa koruyun; örnek dosyadaki boş servis anahtarları canlı planlama sağlamaz. `LLM_BASE_URL` ve `LLM_MODEL` seçtiğiniz sağlayıcıyla uyumlu olmalıdır (yerel nihai doğrulamada OpenAI uyumlu Gemini ucu ve `LLM_MODEL=gemini-3.5-flash-lite` kullanılmıştır). Yerelde 5432 başka bir projede kullanılıyorsa `POSTGRES_PORT=5433` seçin; mevcut kurulumumuz 5433 kullanır.
 
 Komut eksik bağımlılıkları kurar, PostgreSQL’i başlatır, migration’ı uygular ve iki geliştirme sunucusunu açar. İlk kurulum için Python 3.13 ve Node.js 22.12+ ile npm gerekir.
 
