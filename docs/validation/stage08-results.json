@@ -1,0 +1,655 @@
+{
+  "stage": "08",
+  "date": "2026-12-07",
+  "reference_commit": "3fa497d1ce5c196dda570a249ea6c8cfa84d7ada",
+  "delivery_branch": "fix/stage08-ux-discovery-favorites",
+  "model": "gemini-3.5-flash-lite",
+  "automated_tests": {
+    "backend": {
+      "unique_total": 113,
+      "default_passed": 112,
+      "default_skipped": 1,
+      "seconds": 40.343,
+      "postgres_separate_passed": 1,
+      "postgres_seconds": 1.275,
+      "total_passed_unique": 113,
+      "scope": "Controlled LLM/HTTP providers; actual MCP stdio; separate real PostgreSQL test."
+    },
+    "frontend": {
+      "passed": 15,
+      "seconds": 9.1,
+      "scope": "Chromium Playwright, mocked REST/maps."
+    },
+    "typescript": "passed",
+    "production_build": "passed"
+  },
+  "live_cases": [
+    {
+      "case": 1,
+      "request": "Üsküdar'daki kütüphaneleri listele.",
+      "seconds": 3.53,
+      "http_status": 200,
+      "test_type": "live_external_services",
+      "kind": "locations",
+      "plan_status": null,
+      "plan_id": "ec1f4a56-c9cc-4697-871f-70178eba159b",
+      "run_id": "3835d7d7-7aff-4acc-84b6-465532f101ce",
+      "requested_stop_count": null,
+      "estimated_duration_minutes": null,
+      "required_categories": null,
+      "tools": {
+        "search_places": 1
+      },
+      "tool_call_count": 1,
+      "decisions": [],
+      "searches": [],
+      "selector_fallback_reason": null,
+      "validation_codes": [],
+      "places": [
+        {
+          "name": "Mehmet Genç Kütüphanesi",
+          "district": "Üsküdar",
+          "categories": [
+            "amenity=library",
+            "library"
+          ]
+        },
+        {
+          "name": "İSAM Kütüphanesi",
+          "district": "Üsküdar",
+          "categories": [
+            "amenity=library",
+            "library"
+          ]
+        },
+        {
+          "name": "İBB Salah Birsel Kütüphanesi",
+          "district": "Üsküdar",
+          "categories": [
+            "amenity=library",
+            "library"
+          ]
+        }
+      ],
+      "feature_statuses": []
+    },
+    {
+      "case": 2,
+      "request": "Kadıköy'deki kütüphaneleri listele.",
+      "seconds": 20.52,
+      "http_status": 200,
+      "test_type": "live_external_services",
+      "kind": "locations",
+      "plan_status": null,
+      "plan_id": "65431247-65e2-4e33-9bc4-e0ecc45f1511",
+      "run_id": "7b8e00b4-5e64-4aa0-b746-16bf5f6efefc",
+      "requested_stop_count": null,
+      "estimated_duration_minutes": null,
+      "required_categories": null,
+      "tools": {
+        "search_places": 1
+      },
+      "tool_call_count": 1,
+      "decisions": [],
+      "searches": [],
+      "selector_fallback_reason": null,
+      "validation_codes": [],
+      "places": [
+        {
+          "name": "Muhtar Özkaya Halk Kütüphanesi",
+          "district": "Kadiköy",
+          "categories": [
+            "amenity=library",
+            "library"
+          ]
+        },
+        {
+          "name": "Prof. Dr. Orhan Oğuz Kütüphanesi",
+          "district": "Kadiköy",
+          "categories": [
+            "amenity=library",
+            "library"
+          ]
+        },
+        {
+          "name": "Kadıköy Belediyesi Akademi",
+          "district": "Kadiköy",
+          "categories": [
+            "amenity=library",
+            "library"
+          ]
+        }
+      ],
+      "feature_statuses": []
+    },
+    {
+      "case": 3,
+      "request": "Üsküdar'da tarih ve kültür gezisi çiz.",
+      "seconds": 23.87,
+      "http_status": 200,
+      "test_type": "live_external_services",
+      "kind": "plan",
+      "plan_status": "partial",
+      "plan_id": "3b191317-835c-4877-a9cc-2ab5b39e4d5c",
+      "run_id": "cc38ea35-fe7d-4375-a633-99b22b904ad1",
+      "requested_stop_count": 5,
+      "estimated_duration_minutes": 258,
+      "required_categories": [],
+      "tools": {
+        "geocode_location": 1,
+        "search_places": 3,
+        "find_alternatives": 1,
+        "get_place_details": 5,
+        "get_route": 4,
+        "validate_itinerary": 1
+      },
+      "tool_call_count": 15,
+      "decisions": [
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "search_places",
+          "reason": "Üsküdar'daki tarihi yapıları aratıyorum.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "search_places",
+          "reason": "Üsküdar'da müze araması yapılıyor.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "search_places",
+          "reason": "Üsküdar bölgesinde kültür merkezi arayarak aday havuzunu genişletiyoruz.",
+          "done": false
+        }
+      ],
+      "searches": [
+        {
+          "tool_name": "search_places",
+          "query": "Üsküdar tarihi yapı",
+          "candidate_count": 4,
+          "eligible_candidate_count": 4,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Üsküdar müze",
+          "candidate_count": 4,
+          "eligible_candidate_count": 4,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Üsküdar kültür merkezi",
+          "candidate_count": 2,
+          "eligible_candidate_count": 2,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "find_alternatives",
+          "query": "Üsküdar tarihi yapı",
+          "candidate_count": 3,
+          "eligible_candidate_count": 3,
+          "status": "succeeded"
+        }
+      ],
+      "selector_fallback_reason": "decision_limit",
+      "validation_codes": [
+        "hours_unknown"
+      ],
+      "places": [
+        {
+          "name": "Tarihi Sütun",
+          "district": "Üsküdar",
+          "categories": [
+            "historic=monument",
+            "historic",
+            "monument"
+          ]
+        },
+        {
+          "name": "Atatürk Büstü",
+          "district": "Üsküdar",
+          "categories": [
+            "historic=memorial",
+            "historic",
+            "memorial"
+          ]
+        },
+        {
+          "name": "Sultan Abdülaziz Av Köşkü",
+          "district": "Üsküdar",
+          "categories": [
+            "historic=building",
+            "historic",
+            "building"
+          ]
+        },
+        {
+          "name": "Muhibbi Sanat",
+          "district": "Üsküdar",
+          "categories": [
+            "amenity=arts_centre",
+            "arts_centre"
+          ]
+        },
+        {
+          "name": "Museum of Turkish & Islamic Arts",
+          "district": "Üsküdar",
+          "categories": [
+            "tourism=museum",
+            "museum"
+          ]
+        }
+      ],
+      "feature_statuses": [
+        {
+          "place": "Tarihi Sütun",
+          "opening_hours": "unknown",
+          "admission_fee": "unknown",
+          "wheelchair_accessible": "unknown",
+          "wifi": "unknown",
+          "power_outlets": "unknown",
+          "laptop_friendly": "unknown"
+        },
+        {
+          "place": "Atatürk Büstü",
+          "opening_hours": "unknown",
+          "admission_fee": "unknown",
+          "wheelchair_accessible": "unknown",
+          "wifi": "unknown",
+          "power_outlets": "unknown",
+          "laptop_friendly": "unknown"
+        },
+        {
+          "place": "Sultan Abdülaziz Av Köşkü",
+          "opening_hours": "unknown",
+          "admission_fee": "unknown",
+          "wheelchair_accessible": "unknown",
+          "wifi": "unknown",
+          "power_outlets": "unknown",
+          "laptop_friendly": "unknown"
+        },
+        {
+          "place": "Muhibbi Sanat",
+          "opening_hours": "unknown",
+          "admission_fee": "unknown",
+          "wheelchair_accessible": "unknown",
+          "wifi": "unknown",
+          "power_outlets": "unknown",
+          "laptop_friendly": "unknown"
+        },
+        {
+          "place": "Museum of Turkish & Islamic Arts",
+          "opening_hours": "unknown",
+          "admission_fee": "unknown",
+          "wheelchair_accessible": "unknown",
+          "wifi": "unknown",
+          "power_outlets": "unknown",
+          "laptop_friendly": "unknown"
+        }
+      ]
+    },
+    {
+      "case": 4,
+      "request": "Sultanahmet'te üç duraklı, yalnızca tarihî yapılardan oluşan gezi planla.",
+      "seconds": 22.63,
+      "http_status": 200,
+      "test_type": "live_external_services",
+      "kind": "plan",
+      "plan_status": "partial",
+      "plan_id": "e9996893-2c46-447f-8d60-39f6943cd729",
+      "run_id": "92c5d279-9981-4b05-88bb-211107e92849",
+      "requested_stop_count": 3,
+      "estimated_duration_minutes": 99,
+      "required_categories": [
+        "historic"
+      ],
+      "tools": {
+        "geocode_location": 1,
+        "search_places": 1,
+        "find_alternatives": 1,
+        "get_place_details": 3,
+        "get_route": 2,
+        "validate_itinerary": 1
+      },
+      "tool_call_count": 9,
+      "decisions": [
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "search_places",
+          "reason": "Sultanahmet'teki tarihi yapıları aramak için ilk sorguyu çalıştırıyorum.",
+          "done": false
+        },
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "find_alternatives",
+          "reason": "Yeterli aday havuzunu değerlendirmek için alternatif arama aracını kullan.",
+          "done": false
+        }
+      ],
+      "searches": [
+        {
+          "tool_name": "search_places",
+          "query": "Sultanahmet tarihi yapi",
+          "candidate_count": 8,
+          "eligible_candidate_count": 8,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "find_alternatives",
+          "query": "Sultanahmet tarihi yapi",
+          "candidate_count": 3,
+          "eligible_candidate_count": 3,
+          "status": "succeeded"
+        }
+      ],
+      "selector_fallback_reason": null,
+      "validation_codes": [
+        "hours_unknown"
+      ],
+      "places": [
+        {
+          "name": "Magnaura Sarayı",
+          "district": "Fatih",
+          "categories": [
+            "historic=ruins",
+            "historic",
+            "ruins"
+          ]
+        },
+        {
+          "name": "Cankurtaran Mescidi",
+          "district": "Fatih",
+          "categories": [
+            "historic=ruins",
+            "historic",
+            "ruins"
+          ]
+        },
+        {
+          "name": "Bizans Lahdi",
+          "district": "Fatih",
+          "categories": [
+            "historic=memorial",
+            "historic",
+            "memorial"
+          ]
+        }
+      ],
+      "feature_statuses": [
+        {
+          "place": "Magnaura Sarayı",
+          "opening_hours": "unknown",
+          "admission_fee": "unknown",
+          "wheelchair_accessible": "unknown",
+          "wifi": "unknown",
+          "power_outlets": "unknown",
+          "laptop_friendly": "unknown"
+        },
+        {
+          "place": "Cankurtaran Mescidi",
+          "opening_hours": "unknown",
+          "admission_fee": "unknown",
+          "wheelchair_accessible": "unknown",
+          "wifi": "unknown",
+          "power_outlets": "unknown",
+          "laptop_friendly": "unknown"
+        },
+        {
+          "place": "Bizans Lahdi",
+          "opening_hours": "unknown",
+          "admission_fee": "unknown",
+          "wheelchair_accessible": "unknown",
+          "wifi": "unknown",
+          "power_outlets": "unknown",
+          "laptop_friendly": "unknown"
+        }
+      ]
+    },
+    {
+      "case": 5,
+      "request": "Fatih'te bilgisayarımla çalışabileceğim kafeleri listele.",
+      "seconds": 6.65,
+      "http_status": 200,
+      "test_type": "live_external_services",
+      "kind": "locations",
+      "plan_status": null,
+      "plan_id": "71bd8042-0054-47b5-b5b0-715d83769345",
+      "run_id": "68e30b23-3efc-4724-9937-a585e7054a9c",
+      "requested_stop_count": null,
+      "estimated_duration_minutes": null,
+      "required_categories": null,
+      "tools": {
+        "search_places": 1
+      },
+      "tool_call_count": 1,
+      "decisions": [],
+      "searches": [],
+      "selector_fallback_reason": null,
+      "validation_codes": [],
+      "places": [
+        {
+          "name": "Starbucks",
+          "district": "Fatih",
+          "categories": [
+            "amenity=cafe",
+            "cafe"
+          ]
+        },
+        {
+          "name": "Eylül Cafe",
+          "district": "Fatih",
+          "categories": [
+            "amenity=cafe",
+            "cafe"
+          ]
+        },
+        {
+          "name": "Türkistan Kültür Evi - Kitap & Kahve",
+          "district": "Fatih",
+          "categories": [
+            "amenity=cafe",
+            "cafe"
+          ]
+        },
+        {
+          "name": "Espresso House",
+          "district": "Fatih",
+          "categories": [
+            "amenity=cafe",
+            "cafe"
+          ]
+        },
+        {
+          "name": "Ilter's Coffee",
+          "district": "Fatih",
+          "categories": [
+            "amenity=cafe",
+            "cafe"
+          ]
+        }
+      ],
+      "feature_statuses": []
+    },
+    {
+      "case": 6,
+      "request": "Kadıköy'de iki saatlik, üç duraklı sahil ve kafe gezisi planla.",
+      "seconds": 10.11,
+      "http_status": 200,
+      "test_type": "live_external_services",
+      "kind": "plan",
+      "plan_status": "partial",
+      "plan_id": "7cd012d6-1269-411e-8af4-e149adbb366e",
+      "run_id": "3bfbfea5-20c4-4470-a1f1-9800a5e7c87b",
+      "requested_stop_count": 3,
+      "estimated_duration_minutes": 115,
+      "required_categories": [],
+      "tools": {
+        "geocode_location": 1,
+        "search_places": 2,
+        "get_route": 4,
+        "find_alternatives": 1,
+        "get_place_details": 3,
+        "validate_itinerary": 1
+      },
+      "tool_call_count": 12,
+      "decisions": [
+        {
+          "status": "accepted",
+          "rejection_code": null,
+          "validation_errors": [],
+          "tool_name": "search_places",
+          "reason": "Kadıköy sahil noktalarını aramak için ilk sorguyu başlat.",
+          "done": false
+        }
+      ],
+      "searches": [
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy sahil",
+          "candidate_count": 1,
+          "eligible_candidate_count": 1,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "search_places",
+          "query": "Kadıköy kafe",
+          "candidate_count": 7,
+          "eligible_candidate_count": 7,
+          "status": "succeeded"
+        },
+        {
+          "tool_name": "find_alternatives",
+          "query": "Kadıköy kafe",
+          "candidate_count": 6,
+          "eligible_candidate_count": 6,
+          "status": "succeeded"
+        }
+      ],
+      "selector_fallback_reason": "llm_unavailable",
+      "validation_codes": [
+        "hours_unknown"
+      ],
+      "places": [
+        {
+          "name": "Caddebostan Plajı",
+          "district": "Kadiköy",
+          "categories": [
+            "natural=beach",
+            "beach"
+          ]
+        },
+        {
+          "name": "Beltur Caddebostan Sahil Kafe",
+          "district": "Kadiköy",
+          "categories": [
+            "amenity=cafe",
+            "cafe"
+          ]
+        },
+        {
+          "name": "Les Calins Compagnie des Cafe",
+          "district": "Kadiköy",
+          "categories": [
+            "amenity=cafe",
+            "cafe"
+          ]
+        }
+      ],
+      "feature_statuses": [
+        {
+          "place": "Caddebostan Plajı",
+          "opening_hours": "unknown",
+          "admission_fee": "unknown",
+          "wheelchair_accessible": "unknown",
+          "wifi": "unknown",
+          "power_outlets": "unknown",
+          "laptop_friendly": "unknown"
+        },
+        {
+          "place": "Beltur Caddebostan Sahil Kafe",
+          "opening_hours": "unknown",
+          "admission_fee": "unknown",
+          "wheelchair_accessible": "unknown",
+          "wifi": "unknown",
+          "power_outlets": "unknown",
+          "laptop_friendly": "unknown"
+        },
+        {
+          "place": "Les Calins Compagnie des Cafe",
+          "opening_hours": "unknown",
+          "admission_fee": "unknown",
+          "wheelchair_accessible": "unknown",
+          "wifi": "unknown",
+          "power_outlets": "unknown",
+          "laptop_friendly": "unknown"
+        }
+      ]
+    }
+  ],
+  "browser_check": {
+    "scope": "Additional live Sultanahmet request, distinct from six API scenarios; visible browser UI with real backend/DB.",
+    "stop_count": 3,
+    "minutes": 99,
+    "mcp_calls": 9,
+    "workspace_fields_hidden": true,
+    "accessibility_and_unknown_hours_retained": true,
+    "favorite_save_reload_reopen": "passed",
+    "workspace_request_favorite_persistence": "Covered separately by controlled Playwright test."
+  },
+  "runtime": {
+    "frontend": "http://127.0.0.1:5173/",
+    "backend": "http://127.0.0.1:8000/",
+    "postgres_port": 5433,
+    "migration": "0004_agent_run_trace"
+  },
+  "security": {
+    "working_files": 75,
+    "known_secret_paths": [],
+    "strong_signature_paths": [],
+    "reachable_history_blobs": 181,
+    "history_known_secret_hits": 0,
+    "history_strong_signature_hits": 0,
+    "excluded_files": {
+      ".env": {
+        "tracked": false,
+        "ignored": true
+      },
+      "_env": {
+        "tracked": false,
+        "ignored": true
+      },
+      "NLP_Project_TR.pdf": {
+        "tracked": false,
+        "ignored": true
+      }
+    }
+  },
+  "evidence_log_sha256": {
+    "backend-final.log": "d2a3c707e906fed74356892ca885417a397689269b60822fc1e4994377cca074",
+    "postgres.log": "0949ff4e3e84502a81c8d00f5c00ae6990c7eeadc6a3a3a6f889030b43e6101e",
+    "frontend-final.log": "71220fcbe244d3ebfd8b399d522338455cede257575831a11c41b4a0b1408775",
+    "build-final.log": "f85bf9fd9ba8f78989ad66e29f1aabda83fa9788463d776f114519a9e789ffa0",
+    "live.json": "76f85e55b15b53e4b779f12d7097da58ec0ee660420e67bbdf3a8066fa0f5c1e"
+  },
+  "limitations": [
+    "Live plans are partial solely because opening hours are unknown; no fabricated ready status.",
+    "Provider POI names/categories/county are source claims, not an independent on-site audit.",
+    "Case 3 reached normal three-decision limit; case 6 accepted one Gemini decision then used bounded fallback after llm_unavailable.",
+    "Workspace facilities in cafe listing are unverified.",
+    "Clean installation on another computer was not performed."
+  ],
+  "historical_evidence": "final-delivery-results.json"
+}

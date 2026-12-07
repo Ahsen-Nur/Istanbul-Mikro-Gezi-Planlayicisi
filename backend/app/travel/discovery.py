@@ -13,25 +13,41 @@ from . import poi_cache
 
 CATEGORY_TAGS = {
     'cafe': [('amenity', 'cafe')],
+    'library': [('amenity', 'library')],
     'park': [('leisure', 'park'), ('leisure', 'garden')],
     'museum': [('tourism', 'museum')],
-    'historic': [('historic', 'building'), ('historic', 'tomb'), ('historic', 'city_gate'), ('historic', 'citywalls'), ('historic', 'monastery'), ('historic', 'monument'), ('historic', 'memorial'), ('historic', 'castle'), ('historic', 'ruins'), ('historic', 'archaeological_site')],
+    'historic': [
+        ('historic', 'building'), ('historic', 'tomb'), ('historic', 'city_gate'),
+        ('historic', 'citywalls'), ('historic', 'monastery'), ('historic', 'monument'),
+        ('historic', 'memorial'), ('historic', 'castle'), ('historic', 'ruins'),
+        ('historic', 'archaeological_site'), ('historic', 'palace'), ('historic', 'manor'),
+        ('historic', 'fort'), ('historic', 'aqueduct'), ('historic', 'heritage'),
+    ],
     'gallery': [('tourism', 'gallery'), ('amenity', 'arts_centre')],
     'coast': [('natural', 'beach'), ('leisure', 'park')],
     'worship': [('amenity', 'place_of_worship')],
     'viewpoint': [('tourism', 'viewpoint')],
 }
-ALIASES = {'cafe': ('kafe', 'cafe', 'kahve'), 'park': ('park', 'bahce'),
-           'museum': ('muze', 'museum'), 'historic': ('tarih', 'historic', 'anit'),
-           'gallery': ('galeri', 'gallery', 'sanat', 'kulturmerkez'), 'coast': ('sahil', 'kiyi', 'beach', 'coast'),
-           'worship': ('cami', 'ibadet'), 'viewpoint': ('manzara', 'viewpoint')}
+ALIASES = {
+    'cafe': ('kafe', 'cafe', 'kahve'),
+    'library': ('kutuphane', 'library', 'kitaplik'),
+    'park': ('park', 'bahce'),
+    'museum': ('muze', 'museum'),
+    'historic': ('tarih', 'historic', 'anit', 'saray', 'kasir', 'kosk', 'turbe'),
+    'gallery': ('galeri', 'gallery', 'sanat', 'kulturmerkez'),
+    'coast': ('sahil', 'kiyi', 'beach', 'coast'),
+    'worship': ('cami', 'ibadet'),
+    'viewpoint': ('manzara', 'viewpoint'),
+}
 
 
 def categories_for(query: str) -> list[str]:
     term = normalize(query)
     kinds = [kind for kind, words in ALIASES.items() if any(word in term for word in words)]
-    if not kinds and 'kultur' in term:
-        kinds = ['museum', 'historic', 'gallery', 'worship']
+    if 'kultur' in term and 'kulturmerkez' not in term:
+        for cultural_kind in ('museum', 'historic', 'gallery', 'worship'):
+            if cultural_kind not in kinds:
+                kinds.append(cultural_kind)
     if 'coast' in kinds and 'park' in kinds:
         kinds.remove('park')
     return kinds
@@ -144,8 +160,8 @@ async def discover(osm, query: str, area: str | None, near: Coordinate | None, h
 
 
 POI_CATEGORY_IDS = {
-    'cafe': [564], 'park': [280, 272], 'museum': [134],
-    'historic': [223, 224, 226, 227, 237, 239, 240, 243],
+    'cafe': [564], 'library': [133], 'park': [280, 272], 'museum': [134],
+    'historic': [222, 223, 224, 226, 227, 230, 232, 236, 237, 239, 240, 243, 246],
     'gallery': [131, 132], 'coast': [332, 280], 'worship': [135], 'viewpoint': [627],
 }
 
@@ -154,12 +170,17 @@ def _poi_tags(properties):
     """Map the provider's category evidence, not the requested category, to OSM tags."""
     tags = {k: v for k, v in properties.get('osm_tags', {}).items() if isinstance(k, str) and isinstance(v, str)}
     mapping = {
-        'cafe': ('amenity', 'cafe'), 'park': ('leisure', 'park'), 'garden': ('leisure', 'garden'),
+        'cafe': ('amenity', 'cafe'), 'library': ('amenity', 'library'),
+        'park': ('leisure', 'park'), 'garden': ('leisure', 'garden'),
         'museum': ('tourism', 'museum'), 'gallery': ('tourism', 'gallery'),
         'arts_centre': ('amenity', 'arts_centre'), 'place_of_worship': ('amenity', 'place_of_worship'),
         'beach': ('natural', 'beach'), 'viewpoint': ('tourism', 'viewpoint'),
     }
-    historical = {'tomb', 'archaeological_site', 'castle', 'city_gate', 'citywalls', 'memorial', 'monastery', 'monument', 'ruins'}
+    historical = {
+        'tomb', 'archaeological_site', 'castle', 'city_gate', 'citywalls',
+        'memorial', 'monastery', 'monument', 'ruins', 'manor', 'fort',
+        'aqueduct', 'palace', 'heritage',
+    }
     for category in properties.get('category_ids', {}).values():
         name = category.get('category_name')
         if name in mapping:
@@ -206,7 +227,7 @@ async def _heigit_discover(osm, heigit, district, kinds, near, radius=2000, area
                 # The deployed schema may reject individual historic IDs even when
                 # request=list advertises them. Use its supported source group;
                 # actual returned category evidence is still checked below.
-                groups = {'historic': 220, 'museum': 130, 'gallery': 130, 'worship': 130,
+                groups = {'historic': 220, 'museum': 130, 'gallery': 130, 'worship': 130, 'library': 130,
                           'park': 260, 'cafe': 560, 'coast': 330, 'viewpoint': 620}
                 filters = {'category_group_ids': sorted({groups[k] for k in kinds})}
             request = {

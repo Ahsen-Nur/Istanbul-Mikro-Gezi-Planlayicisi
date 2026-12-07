@@ -1,6 +1,10 @@
-# Aşama 05 teknik teslim denetimi
+# Teknik teslim denetimi — Aşama 08 güncellemesi
 
-Denetim tarihi: 7 Aralık 2026. Temel gereksinim: `NLP_Project_TR.pdf`, beş sayfanın tamamı. Branch `codex/final-integration`; taban commit `ca002ed566405ed9b6e8e7feab8b363069b4cf53`. Nihai canlı LLM modeli: **`gemini-3.5-flash-lite`**. Bu belge teknik denetim kaydıdır; beş sayfalık akademik rapor veya sunum değildir.
+**Güncel doğrulama (7 Aralık 2026):** [Aşama 08 kanıtı](validation/stage08-results.json) bu sürümün güncel teknik sonuçlarını içerir: **113/113 benzersiz backend testi** (112 varsayılan + 1 ayrı gerçek PostgreSQL), **15/15 Playwright**, TypeScript ve production build başarılı. Altı yeni canlı senaryo; kütüphane keşfi, geniş/katı kültürel kategori ayrımı ve bağlama duyarlı kart/favori regresyonları doğrulandı. MCP protokolü, altı araç, dinamik keşif/karar, state, agent loop, sonlanma ve hata sınırları korundu. Ayrıntılar [entegrasyon kaydındadır](integration-validation.md#aşama-08-devralma-ve-son-regresyonlar).
+
+Aşağıdaki S1–S8 ve 108/10 sayıları önceki teslimin **tarihsel kanıtıdır**; güncel 113/15 toplamına eklenmez. Aşama 08 canlı planları bilinmeyen saatler nedeniyle `partial` kaldı; hazır plan koşulları kontrollü regresyon testlerinde doğrulanmaya devam eder. Kullanıcı rapor ve sunumun hazır olduğunu bildirdi; bu belgeler yeniden oluşturulmadı. İçlerindeki test sayıları 113/15 olarak güncellenmelidir.
+
+Tarihsel denetim tarihi: 7 Aralık 2026. Temel gereksinim: `NLP_Project_TR.pdf`, beş sayfanın tamamı. Branch `codex/final-integration`; taban commit `ca002ed566405ed9b6e8e7feab8b363069b4cf53`. Nihai canlı LLM modeli: **`gemini-3.5-flash-lite`**. Bu belge teknik denetim kaydıdır; beş sayfalık akademik rapor veya sunum değildir.
 
 ## Akademik kabul matrisi
 
@@ -22,7 +26,7 @@ Kanıt kimlikleri: S1–S8 `gemini-3.5-flash-lite` ile doğrulanan [nihai canlı
 | Error Handling | Karşılanıyor | `travel/heigit.py`: ProviderError; `travel/discovery.py`: timeout/yedek; `planner.py`: Tools.call; `main.py`: güvenli hata yanıtları | C9: HTTP422/MCP isError; B kota/TLS/timeout/bozuk veri, güvenli fallback ve redaksiyon testleri | Overpass/HeiGIT kesintisi veya kota tamamen ortadan kaldırılamaz |
 | Anlaşılır Final Response ve görünür araç sonuçları | Karşılanıyor | `planning_contracts.py`: PlanResult; `frontend/src/PlanDetails.tsx`: duraklar, uyarılar, ToolActivity | F karar özeti/bilinmeyen özellikler; C3/C4/C10 sonuç+trace; Aşama 04 gerçek tarayıcı 3/3 park gösterimi | Bilinmeyen bilgiler açıkça belirtilir; hazır olmayan taslak ready değildir |
 | En az üç senaryo ve beş test türü | Karşılanıyor | `backend/tests/`, `frontend/tests/planner.spec.ts` | S1/S8 araçsız; S2 tek araç; S3/S4/S5 çok araç; S3/S4/S5/S7 ara sonuç kararı; S7/M başarısız hedef ve geçersiz MCP çağrısı | Mock, kontrollü MCP, PostgreSQL ve canlı kanıtlar ayrı |
-| Kaynak kod, bağımlılıklar, README ve sır koruması | Karşılanıyor, yayın onayı bekliyor | `backend/pyproject.toml`, `frontend/package.json`, `frontend/package-lock.json`, README'ler, `.gitignore` | Çalışma ağacı ve erişilebilir yerel geçmiş taraması; mevcut build/test kanıtları | Başka bilgisayarda temiz kurulum fiilen denenmedi; GitHub'a son değişiklikler henüz gönderilmedi |
+| Kaynak kod, bağımlılıklar, README ve sır koruması | Karşılanıyor | `backend/pyproject.toml`, `frontend/package.json`, `frontend/package-lock.json`, README'ler, `.gitignore` | Çalışma ağacı ve erişilebilir yerel geçmiş taraması; mevcut build/test kanıtları | Başka bilgisayarda temiz kurulum fiilen denenmedi; Aşama 08 yayını kullanıcı tarafından yetkilendirildi |
 
 PDF §1–3 ve §10'daki doğal dil, gözlem/karar döngüsü ve protokol koşulları yukarıdaki maddelerle karşılanır. §5 örnek konular ve §6 örnek teknolojiler zorunlu bir teknoloji seçimi getirmez. Model eğitimi, fine-tuning, multi-agent, uzak sunucu, OAuth, MCP Resources/Prompts ve grafik arayüz zorunlu değildir; eklenmedi.
 
@@ -97,15 +101,15 @@ Aşama 04 otomatik sonuçlar: backend 90 test (89 geçti, 1 atlandı); izole Pos
 
 Runtime bağımlılıkları `backend/pyproject.toml` ve `frontend/package.json` içinde; frontend kilidi `package-lock.json` ile korunuyor. Backend sürüm aralıkları tanımlı, tam transitive lock yok; başka bilgisayarda birebir paket sürümü garantisi verilmez. Python 3.13, Node22.12+, npm ve Docker Compose V2 önerilir. Playwright tarayıcısı ayrıca kurulmalıdır. PDF denetim aracı uygulamanın runtime bağımlılığı değildir.
 
-`.venv`, node_modules, dist, pycache, egg-info ve test-results yerel/ignored dosyalardır; teslim listesine girmez. Yeni keşif modülleri ve regresyon dosyası **untracked olduğu için unutulmadan** sonraki onaylı commit'e eklenmelidir. Yönerge PDF'i kullanıcı dosyasıdır; akademik kaynak kod paketine eklenmesi zorunlu değildir, silinmedi. Yerel anahtarlar ve test veritabanları gönderilmez.
+`.venv`, node_modules, dist, pycache, egg-info ve test-results yerel/ignored dosyalardır; teslim listesine girmez. Önceki keşif modülleri ve regresyon dosyaları kaynak paketindedir; Aşama 08 değişiklikleri ayrıca teslim kapsamındadır. Yönerge PDF'i kullanıcı dosyasıdır; akademik kaynak kod paketine eklenmesi zorunlu değildir, silinmedi. Yerel anahtarlar ve test veritabanları gönderilmez.
 
-Gönderilecek değişiklikler: Aşama 04 backend/frontend düzeltmeleri ve testleri; Aşama 05 yeni test+test fixture; `.gitignore`; README'ler ve teknik mimari/API/entegrasyon/demo belgeleri; bu denetim ve `docs/validation/stage04-results.json`. Ham `/tmp` logları, ortam dosyaları, cache/veritabanı ve generated build çıktıları dahil edilmez. Commit/merge/push için kullanıcı onayı gerekir; henüz yapılmadı.
+Gönderilecek değişiklikler: Aşama 04 backend/frontend düzeltmeleri ve testleri; Aşama 05 yeni test+test fixture; `.gitignore`; README'ler ve teknik mimari/API/entegrasyon/demo belgeleri; bu denetim ve `docs/validation/stage04-results.json`. Ham `/tmp` logları, ortam dosyaları, cache/veritabanı ve generated build çıktıları dahil edilmez. Bu paragraf önceki teslim kapsamını kaydeder. Aşama 08 commit/push ve güvenli main entegrasyonu kullanıcı tarafından açıkça yetkilendirildi; nihai SHA Git üzerinden doğrulanır.
 
 Önerilen commit mesajı: `fix: MCP gezi planlamasını doğrula ve teknik teslim kanıtlarını koru`
 
 ## Teslim değerlendirmesi ve sınırlılıklar
 
-Teknik kaynak paketi, test kanıtları ve çalışma yönergeleri teslim incelemesine hazırdır. GitHub'a yayımlama onayı, akademik rapor/sunum ve katkı açıklamaları ayrı kalan işlerdir. Teknik gereksinimlerde saptanan engelleyici açık yoktur; canlı servislerle hazır plan garantisi yoktur.
+Teknik kaynak paketi, test kanıtları ve çalışma yönergeleri teslim incelemesine hazırdır. Aşama 08 GitHub yayını yetkilendirilmiştir; kullanıcı rapor/sunumu hazırladığını bildirmiştir. Grup katkılarının doğruluğu kod incelemesiyle kesinleştirilemez. Teknik gereksinimlerde saptanan engelleyici açık yoktur; canlı servislerle hazır plan garantisi yoktur.
 
 Overpass kesintileri devam edebilir; mevcut HeiGIT yedeği 2 km/10 aday ve idari reverse doğrulama ile sınırlıdır. Kota, veri güncelliği ve POI kapsamı hedef sayıyı etkileyebilir. Mahalle/sur içi geometrisi ve mekânda priz/çalışma uygunluğu garantisi yoktur. Güvenli partial/failed sonuç da beklenen doğru davranıştır. Health yalnızca API'nin yanıt verdiğini kanıtlar; DB bağlantısı ve migration ayrıca kontrol edilmelidir.
 

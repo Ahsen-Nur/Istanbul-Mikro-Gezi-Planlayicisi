@@ -4,6 +4,8 @@
 
 **Proje durumu** · MCP sunucusu, agent, REST API ve Türkçe gezi planlama arayüzü hazır.
 
+Aşama 08 doğrulaması: **113/113 benzersiz backend testi** (izole PostgreSQL dahil), **15/15 Playwright testi**, TypeScript kontrolü ve production build başarılı. Kütüphane keşfi, bağlama duyarlı mekân bilgileri ve favori ayrımı tamamlandı. Altı canlı senaryo ve sağlayıcı sınırlılıkları [güncel teknik kanıtta](docs/validation/stage08-results.json) kayıtlıdır; kontrollü testler ile canlı servis sonuçları ayrı tutulur.
+
 ## Temel özellikler
 
 - Doğal dille gezi isteği ve isteğe bağlı tercih formu. İlgi alanı, bütçe, tarih ve saat, toplam süre, başlangıç noktası, ulaşım tercihi ve erişilebilirlik gereksinimleri belirtilebilir.

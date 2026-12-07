@@ -1,13 +1,13 @@
-import { StrictMode, useRef, useState, type FormEvent } from 'react'
+import { StrictMode, useEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowUpRight, CircleAlert, Compass, Heart, Map as MapIcon, MapPin, MessageCircle, Pencil, Route, Search } from 'lucide-react'
 import '@fontsource-variable/manrope'
 import '@fontsource-variable/playfair-display'
 import './styles.css'
 import { ApiError, createPlan, getPlan, revisePlan, type Candidate, type PlanResult, type Preferences, type Stop } from './api'
-import FavoriteRoutes, { readFavorites, storeFavorites, type Favorite } from './FavoriteRoutes'
+import FavoriteRoutes, { buildFavorite, dedupeFavorites, readFavorites, storeFavorites, type Favorite } from './FavoriteRoutes'
 import PlanForm from './PlanForm'
-import { PlanNotes, PlanTotals, StopList, ToolActivity } from './PlanDetails'
+import { hasWorkspacePrompt, resultRequestsWorkspace, PlanNotes, PlanTotals, StopList, ToolActivity } from './PlanDetails'
 import RouteMap from './RouteMap'
 import InspirationGrid from './InspirationGrid'
 
@@ -23,9 +23,46 @@ function App() {
   const [selected, setSelected] = useState<number | null>(null)
   const [feedback, setFeedback] = useState('')
   const [answer, setAnswer] = useState('')
+  const [activePrompt, setActivePrompt] = useState('')
   const request = useRef<{ message: string; preferences: Preferences } | null>(null)
   const followUpContext = useRef<'plan' | 'revision'>('plan')
   const resultSection = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    const titleCounts = new Map<string, number>()
+    for (const item of favorites) {
+      const key = item.title.toLocaleLowerCase('tr-TR').trim()
+      titleCounts.set(key, (titleCounts.get(key) ?? 0) + 1)
+    }
+    const missingMetadata = favorites.filter(
+      (item) => (titleCounts.get(item.title.toLocaleLowerCase('tr-TR').trim()) ?? 0) > 1 && !item.stops?.length,
+    )
+    if (missingMetadata.length === 0) return
+    let active = true
+    void Promise.allSettled(missingMetadata.map(async (item) => ({ id: item.id, plan: await getPlan(item.id) }))).then(
+      (settled) => {
+        if (!active) return
+        const hydratedById = new Map<string, Favorite>()
+        for (const outcome of settled) {
+          if (outcome.status === 'fulfilled') {
+            const enriched = buildFavorite(outcome.value.plan, missingMetadata.find(item => item.id === outcome.value.id)?.workspaceRequested)
+            if (enriched) hydratedById.set(outcome.value.id, enriched)
+          }
+        }
+        if (hydratedById.size === 0) return
+        setFavorites((current) => {
+          const next = dedupeFavorites(current.map((item) => hydratedById.get(item.id) ?? item))
+          try {
+            storeFavorites(next)
+          } catch {
+            // Ignore storage errors during passive metadata hydration.
+          }
+          return next
+        })
+      },
+    )
+    return () => { active = false }
+  }, [favorites])
 
   async function run(mode: 'plan' | 'revision' | 'favorite', operation: () => Promise<PlanResult>) {
     setPending(mode)
@@ -43,6 +80,21 @@ function App() {
         setClarification(null)
         setSelected(null)
         setFeedback('')
+        if (mode === 'favorite' && response.plan_id) {
+          const refreshed = buildFavorite(response)
+          if (refreshed) {
+            setFavorites((current) => {
+              if (!current.some((item) => item.id === refreshed.id)) return current
+              const next = dedupeFavorites(current.map((item) => (item.id === refreshed.id ? { ...refreshed, workspaceRequested: item.workspaceRequested || refreshed.workspaceRequested } : item)))
+              try {
+                storeFavorites(next)
+              } catch {
+                // Keep in-memory state if storage fails.
+              }
+              return next
+            })
+          }
+        }
       }
     } catch (cause) {
       if (mode === 'plan') {
@@ -61,9 +113,10 @@ function App() {
   }
 
   function updateFavorites(next: Favorite[]) {
+    const unique = dedupeFavorites(next)
     try {
-      storeFavorites(next)
-      setFavorites(next)
+      storeFavorites(unique)
+      setFavorites(unique)
     } catch {
       setError(new ApiError('Tarayıcı favori listesini kaydedemedi.'))
     }
@@ -74,18 +127,19 @@ function App() {
   }
 
   function toggleFavorite() {
-    const id = result?.plan_id
-    const first = result?.stops[0]
-    if (!id || !first) return
-    if (favorites.some((item) => item.id === id)) {
-      removeFavorite(id)
+    if (!result?.plan_id) return
+    if (favorites.some((item) => item.id === result.plan_id)) {
+      removeFavorite(result.plan_id)
       return
     }
-    updateFavorites([{ id, title: first.details.place.name, count: result.stops.length }, ...favorites])
+    const entry = buildFavorite(result, workspaceRequested)
+    if (!entry) return
+    updateFavorites([entry, ...favorites])
   }
 
   function submitPlan(message: string, preferences: Preferences) {
     request.current = { message, preferences }
+    setActivePrompt([message, ...(preferences.preferred_categories ?? []), ...(preferences.required_categories ?? [])].join(' '))
     setClarification(null)
     void run('plan', () => createPlan(message, preferences))
   }
@@ -93,7 +147,11 @@ function App() {
   function submitRevision(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const id = result?.plan_id
-    if (id && feedback.trim()) void run('revision', () => revisePlan(id, feedback.trim()))
+    if (id && feedback.trim()) {
+      const trimmed = feedback.trim()
+      setActivePrompt((prev) => `${prev} ${trimmed}`.trim())
+      void run('revision', () => revisePlan(id, trimmed))
+    }
   }
 
   function clarify(supplement: string, location?: string) {
@@ -122,6 +180,7 @@ function App() {
   const mapCandidates = clarification?.candidates.length && !stops.length ? clarification.candidates : candidates
   const status = result?.status
   const statusLabel = status === 'ready' ? 'Plan hazır' : status === 'partial' ? 'Taslak plan' : 'Plan oluşturulamadı'
+  const workspaceRequested = hasWorkspacePrompt(activePrompt) || Boolean(result && resultRequestsWorkspace(result)) || Boolean(favorites.find(item => item.id === result?.plan_id)?.workspaceRequested)
   const isFavorite = favorites.some((item) => item.id === result?.plan_id)
 
   return (
@@ -153,7 +212,7 @@ function App() {
           <div className="planner-column">
             <PlanForm disabled={pending !== null} onPlan={submitPlan} />
             <FavoriteRoutes favorites={favorites} activeId={result?.plan_id ?? null} disabled={pending !== null}
-              onOpen={(id) => { void run('favorite', () => getPlan(id)) }} onRemove={removeFavorite} />
+              onOpen={(id) => { setActivePrompt(''); void run('favorite', () => getPlan(id)) }} onRemove={removeFavorite} />
           </div>
           <section className="panel results-panel" id="rota" ref={resultSection} aria-labelledby="route-title" aria-busy={pending !== null}>
             <div className="section-heading">
@@ -209,7 +268,7 @@ function App() {
                 <div><strong>Rotan burada görünecek</strong><p>Gezini planladığında durakları harita üzerinde görebilirsin.</p></div>
               </div>
             )}
-            {stops.length > 0 && <StopList stops={stops} selected={selected} onSelect={setSelected} />}
+            {stops.length > 0 && <StopList stops={stops} selected={selected} onSelect={setSelected} workspaceRequested={workspaceRequested} />}
             {result?.kind === 'locations' && (candidates.length ? (
               <ol className="stop-list" aria-label="Mekân adayları">
                 {candidates.map((candidate, index) => <li key={candidate.place_id}>
@@ -221,7 +280,7 @@ function App() {
                 </li>)}
               </ol>
             ) : <div className="empty-state"><Search size={22} /><span>Başka bir mekân adı veya semt deneyebilirsin.</span></div>)}
-            {result && <PlanNotes result={result} />}
+            {result && <PlanNotes result={result} promptText={activePrompt} workspaceRequested={workspaceRequested} />}
             {result?.run_id && <ToolActivity key={result.run_id} runId={result.run_id} />}
             {result?.kind === 'plan' && result.plan_id && (
               <form className="revision" onSubmit={submitRevision}>

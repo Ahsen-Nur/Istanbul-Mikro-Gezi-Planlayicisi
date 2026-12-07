@@ -114,7 +114,21 @@ def create_server(
             anchor = await resolve_local_area(providers.osm, providers.heigit, search_area)
             enriched = [p for p in enriched if anchor is not None and within_scope(p, search_area, anchor)]
         remember_candidates(enriched)
-        notices = ["Priz, Wi-Fi ve bilgisayarla çalışma imkânı doğrulanmadı; saat, ücret ve erişilebilirlik ayrıntıları ayrıca kontrol edilmelidir."]
+        workspace_query = bool(
+            {"cafe", "library"} & set(categories_for(query))
+            or any(
+                token in query.casefold()
+                for token in (
+                    "priz", "wifi", "wi-fi", "internet", "bilgisayar",
+                    "laptop", "çalış", "calis", "cowork",
+                )
+            )
+        )
+        notices = [
+            "Priz, Wi-Fi ve bilgisayarla çalışma imkânı doğrulanmadı; saat, ücret ve erişilebilirlik ayrıntıları ayrıca kontrol edilmelidir."
+            if workspace_query
+            else "Saat, ücret ve erişilebilirlik ayrıntıları ayrıca kontrol edilmelidir."
+        ]
         if metadata_status == "unavailable":
             notices.append("Bölge/kategori keşif servisine ulaşılamadı; yalnızca bölgesi ve türü doğrulanabilen yedek arama sonuçları gösteriliyor.")
         source = 'heigit-poi' if enriched and enriched[0].source.provider == 'heigit-poi' else 'overpass' if discovered is not None and metadata_status == 'available' else 'pelias'

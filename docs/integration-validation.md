@@ -93,3 +93,18 @@ Nihai test katmanları (benzersiz sayılar):
 - **TypeScript ve production build:** `tsc --noEmit` ve `vite build` sıfır hatayla tamamlandı.
 - **Gerçek MCP protokol keşfi ve hata testi:** `6` araç keşfedildi; geçerli `validate_itinerary` başarılı, boş koordinatlı `get_route` çağrısı `isError=true` döndürdü.
 - **Canlı uygulama (`gemini-3.5-flash-lite` + gerçek MCP + HeiGIT/ORS/POI + PostgreSQL + tarayıcı):** 8 fonksiyonel senaryonun tamamı (Selam, Fatih 5 kafe, Sultanahmet 3/3 tarihî yapı 99 dk, Kadıköy 3/3 sahil+kafe 115 dk ve 6 MCP aracının tamamı + 3 kabul edilmiş karar, Kartal 5/5 durak 195 dk, Marmaray Anadolu Yakası çalışma kafesi açıklama sorusu, Kadıköy 10 dk 0/3 `failed`, Ankara kapsam açıklaması) ve 6 adımlı canlı tarayıcı UX akışı doğrulandı.
+
+
+## Aşama 08: devralma ve son regresyonlar
+
+Antigravity'nin 10 dosyadaki kütüphane, kategori, kart ve favori değişiklikleri korundu. Kütüphane etiketleri Türkçe normalizasyon, Overpass ve HeiGIT POI keşfi boyunca tutarlıdır; ilçe bazlı sabit mekân listesi eklenmedi. Listeleme yalnızca `search_places` çağırır.
+
+Geniş tarih/kültür teması tercih edilen kültürel kategorilerle değerlendirilir; hedefi tamamlamak için ilgisiz park/kafe eklenmez. Açıkça istenen kafe gibi ek tercihler korunur. “Yalnızca tarihî” katı kategori filtresi olarak kalır. Kullanıcıdan gelen mevcut sert form/revizyon kısıtları korunur.
+
+Priz/Wi-Fi/laptop alanları ilgili mekân türünde veya açık kullanıcı isteğinde görünür; genel tarihî duraklarda ilgisiz uyarılar gösterilmez. Erişilebilirlik, saat, ücret ve süre sözleşmeleri değişmedi. Favoride açık çalışma isteği yeniden açılışta korunur; ilgisiz “ücretsiz giriş” isteği çalışma uyarısı açmaz. Aynı plan kimliği tekilleştirilir, farklı planlar metadata ve gerektiğinde benzersiz kimlik ekiyle ayrılır; kullanıcı kayıtları silinmez.
+
+[Güncel kanıt](validation/stage08-results.json): backend 113 benzersiz test (112 varsayılan + ayrıca geçen 1 PostgreSQL), frontend 15/15, TypeScript ve production build başarılı. Backend testleri kontrollü LLM/HTTP sağlayıcılarıyla gerçek MCP stdio kullanır; PostgreSQL testi gerçek izole test veritabanını kullanır. Playwright REST/map yanıtları kontrollüdür.
+
+Altı ayrı canlı istekte Gemini, MCP, gerçek keşif/rota servisleri ve PostgreSQL kullanıldı. Üsküdar/Kadıköy kütüphaneleri üçer aday ve birer MCP çağrısıyla döndü. Tarih/kültür 5/5; katı tarihî gezi 3/3; sahil/kafe 3/3 ve 115 dakika üretti. Üç plan da yalnızca bilinmeyen saatler nedeniyle `partial` kaldı. Tarih/kültür izinde üç kabul edilen Gemini kararı farklı kültürel aramalara yöneldi; Sultanahmet'te iki karar kabul edildi. Sahil/kafe izinde ilk karar kabul edildi, sonraki LLM erişim hatasında sınırlı fallback kullanıldı. Bu durum tam LLM başarısı olarak sunulmaz.
+
+Ek gerçek tarayıcı kontrolünde Sultanahmet planının üç kartında çalışma alanları gizli, erişilebilirlik/saat/ücret bilgileri görünürdü. Favoriye kaydetme → sayfa yenileme → DB'den planı tekrar açma başarılıydı. Favori kaldırma, revizyon ve açık çalışma isteğinin korunması 15 testlik kontrollü Playwright paketinde ayrıca doğrulandı. Ham loglar, build çıktıları ve ortam dosyaları kaynak paketine eklenmedi.

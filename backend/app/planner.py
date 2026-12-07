@@ -58,6 +58,22 @@ DEFAULT_VISIT_MINUTES = 30
 SEARCH_AREA_RADIUS_METERS = 8_000
 ISTANBUL_SEARCH_RADIUS_METERS = 45_000
 FALLBACK_SEARCH_QUERIES = ("bahçe", "sanat galerisi", "cami", "manzara noktası", "anıt")
+CANONICAL_QUERY_TERMS = {
+    "museum": "müze",
+    "historic": "tarihi yapı",
+    "gallery": "sanat galerisi",
+    "worship": "cami",
+    "park": "park",
+    "cafe": "kafe",
+    "library": "kütüphane",
+    "coast": "sahil",
+    "viewpoint": "manzara noktası",
+}
+STRICT_CATEGORY_PATTERN = re.compile(
+    r"\b(?:yalnızca|yalnizca|sadece|sırf|sirf|tamamı|tamami|hepsi|tek\s+tür)\b"
+    r"|(?:dan|den|tan|ten)\s+(?:oluşan|olusan|ibaret)",
+    re.IGNORECASE,
+)
 GREETING = {"selam", "merhaba", "hey", "hello", "hi", "selamlar", "iyi günler", "günaydın"}
 Value = TypeVar("Value", bound=BaseModel)
 logger = logging.getLogger(__name__)
@@ -307,7 +323,11 @@ def _same_place(first: PlaceCandidate, second: PlaceCandidate) -> bool:
 
 
 def _allowed_candidate(candidate: PlaceCandidate, preferences: TripPreferences) -> bool:
-    return is_visit_worthy(candidate) and matches_category_preference(preferences.required_categories, candidate.categories)
+    if not is_visit_worthy(candidate) or not matches_category_preference(preferences.required_categories, candidate.categories):
+        return False
+    if any('kultur' in normalize(category) for category in preferences.preferred_categories):
+        return matches_category_preference(preferences.preferred_categories, candidate.categories)
+    return True
 
 
 def _preferred_candidate(candidate: PlaceCandidate, preferences: TripPreferences) -> bool:
@@ -529,10 +549,28 @@ class Planner:
         except ValidationError:
             return PlanResult(kind="clarification", message="Gezi için başlangıç ve bitiş saatini netleştirir misin?"), state
 
-        if re.search(r"\b(?:yalnızca|sadece)\b|(?:dan|den|tan|ten)\s+oluşan", request.message, re.IGNORECASE):
-            explicit = categories_for(request.message)
+        explicit_required = bool(
+            (request.preferences and request.preferences.required_categories)
+            or (previous and previous.preferences and previous.preferences.required_categories)
+        )
+        strict_text = (
+            feedback
+            if (feedback and STRICT_CATEGORY_PATTERN.search(feedback))
+            else request.message
+            if STRICT_CATEGORY_PATTERN.search(request.message)
+            else None
+        )
+        if strict_text is not None:
+            explicit = categories_for(strict_text)
             if explicit:
                 preferences.required_categories = explicit
+        elif not explicit_required and preferences.required_categories:
+            preferences.preferred_categories = list(
+                dict.fromkeys([*preferences.preferred_categories, *preferences.required_categories])
+            )
+            preferences.required_categories = []
+        if strict_text is None and 'kultur' in normalize(request.message) and 'kulturmerkez' not in normalize(request.message):
+            preferences.preferred_categories = list(dict.fromkeys([*preferences.preferred_categories, 'kültür']))
         if preferences.required_categories:
             preferences.required_categories = categories_for(" ".join(preferences.required_categories)) or preferences.required_categories
 
@@ -558,7 +596,19 @@ class Planner:
                         notes.append("İstenen ulaşım hattına veya istasyona yakınlık doğrulanmadı; toplu taşıma güzergâhı hesaplanmadı.")
                     if context.usage_duration_minutes or context.activity:
                         notes.append("İstenen kullanım/çalışma süresi ve mekânda uzun süre kalabilme uygunluğu doğrulanmadı; bu süre gezi bütçesi değildir.")
-                    message = f"{len(found.candidates)} mekân adayı bulundu. İstenen özelliklerin doğrulama notlarını kontrol et." if found.candidates else "Bu bölgede uygun aday bulunamadı. Daha belirli bir bölgeyle arayabilirsin."
+                    has_unverified_feature_request = bool(
+                        context.requested_features
+                        or context.transit_line
+                        or context.usage_duration_minutes
+                        or context.activity
+                    )
+                    message = (
+                        f"{len(found.candidates)} mekân adayı bulundu. İstenen özelliklerin doğrulama notlarını kontrol et."
+                        if found.candidates and has_unverified_feature_request
+                        else f"{len(found.candidates)} mekân adayı bulundu."
+                        if found.candidates
+                        else "Bu bölgede uygun aday bulunamadı. Daha belirli bir bölgeyle arayabilirsin."
+                    )
                     return PlanResult(kind="locations", message=message, candidates=found.candidates, assumptions=notes), state
                 return await self._plan(tools, preferences, intent.queries, request, intent), state
         except (ToolUnavailable, TimeoutError) as error:
@@ -685,9 +735,21 @@ class Planner:
             unique_queries = [q for q in unique_queries if not categories_for(q) or matches_category_preference(preferences.required_categories, categories_for(q))]
             if not unique_queries:
                 unique_queries = list(preferences.required_categories)
+        elif preferences.preferred_categories:
+            for preferred_kind in categories_for(" ".join(preferences.preferred_categories)):
+                canonical_term = CANONICAL_QUERY_TERMS.get(preferred_kind)
+                if not canonical_term:
+                    continue
+                if any(categories_for(query) == [preferred_kind] for query in unique_queries):
+                    continue
+                if any(_normalized_name(canonical_term) in _normalized_name(query) for query in unique_queries):
+                    continue
+                unique_queries.append(canonical_term)
         fallback_queries = []
         if preferences.search_area:
             for fallback_query in FALLBACK_SEARCH_QUERIES:
+                if any('kultur' in normalize(c) for c in preferences.preferred_categories) and not matches_category_preference(preferences.preferred_categories, categories_for(fallback_query)):
+                    continue
                 if preferences.required_categories and not matches_category_preference(preferences.required_categories, categories_for(fallback_query)):
                     continue
                 if any(

@@ -166,3 +166,103 @@ class LegacyDiscoveryOrderTest(unittest.IsolatedAsyncioTestCase):
         async with httpx.AsyncClient(base_url=BASE_URL,transport=httpx.MockTransport(handler)) as http:
             pois,status=await discover(OpenStreetMap(http),'Üsküdar sahil','Üsküdar',Coordinate(longitude=29.01,latitude=41.),HeiGIT(http,'test-only'))
         self.assertEqual(status,'available');self.assertEqual([p.name for p in pois],['Kaynak Plajı'])
+
+
+class LibraryAndCultureThemeRegressionTest(unittest.IsolatedAsyncioTestCase):
+    async def test_library_discovery_works_via_overpass_and_heigit_poi_fallback(self):
+        def overpass_handler(req):
+            return httpx.Response(200, json={'elements': [
+                {'type': 'node', 'id': 701, 'lat': 41.025, 'lon': 29.016,
+                 'tags': {'name': 'Şemsipaşa Halk Kütüphanesi', 'amenity': 'library'}},
+            ]})
+        async with httpx.AsyncClient(base_url=BASE_URL, transport=httpx.MockTransport(overpass_handler)) as http:
+            pois, status = await discover(OpenStreetMap(http), "Üsküdar'daki kütüphaneleri listele.", 'Üsküdar', None)
+        self.assertEqual(status, 'available')
+        self.assertEqual([p.name for p in pois], ['Şemsipaşa Halk Kütüphanesi'])
+        self.assertIn('amenity=library', pois[0].categories)
+
+        def fallback_handler(req):
+            if req.url.host == 'overpass-api.de':
+                return httpx.Response(503)
+            if req.url.path.endswith('/reverse'):
+                return httpx.Response(200, json={'features': [{'properties': {'region': 'İstanbul', 'county': 'Kadıköy'}}]})
+            payload = json.loads(req.content)
+            self.assertEqual(payload['filters'], {'category_ids': [133]})
+            return httpx.Response(200, json={'features': [{
+                'geometry': {'coordinates': [29.028, 40.99]},
+                'properties': {
+                    'osm_id': 702, 'osm_type': 1,
+                    'osm_tags': {'name': 'Kadıköy İskele Kütüphanesi'},
+                    'category_ids': {'133': {'category_name': 'library', 'category_group': 'arts_and_culture'}},
+                },
+            }]})
+        async with httpx.AsyncClient(base_url=BASE_URL, transport=httpx.MockTransport(fallback_handler)) as http:
+            pois, status = await discover(
+                OpenStreetMap(http), 'Kadıköy kütüphaneleri', 'Kadıköy',
+                Coordinate(longitude=29.028, latitude=40.99), HeiGIT(http, 'test-only'),
+            )
+        self.assertEqual(status, 'available')
+        self.assertEqual([p.name for p in pois], ['Kadıköy İskele Kütüphanesi'])
+        self.assertIn('library', pois[0].categories)
+
+    async def test_history_and_culture_theme_does_not_force_strict_historic_only(self):
+        from app.travel.discovery import categories_for
+        from app.travel.osm import matches_category_preference
+
+        kinds = categories_for("Üsküdar'da tarih ve kültür gezisi çiz.")
+        self.assertIn('museum', kinds)
+        self.assertIn('historic', kinds)
+        self.assertIn('gallery', kinds)
+        self.assertTrue(matches_category_preference(['gallery'], ['amenity=arts_centre', 'arts_centre']))
+        self.assertTrue(matches_category_preference(['historic'], ['historic=manor', 'manor']))
+
+        model = AsyncMock()
+        # Even if LLM puts ['historic'] in required_categories for a general theme prompt,
+        # Planner must treat it as preferred_categories because no exclusive phrasing was used.
+        model.interpret.return_value = Intent(
+            action='plan',
+            queries=['strict-history'],
+            preferences=TripPreferences(
+                target_stop_count=3,
+                required_categories=['historic'],
+                preferred_categories=['tarih', 'kültür'],
+            ),
+        )
+        with patch('app.planner.mcp_session', client):
+            result, _ = await Planner(model).run(PlanRequest(message="Üsküdar'da tarih ve kültür gezisi çiz."))
+        self.assertEqual(result.preferences.required_categories, [])
+        self.assertIn('historic', result.preferences.preferred_categories)
+        self.assertEqual(len(result.stops), 3)
+
+
+class FinalDeliveryRegressionTest(unittest.IsolatedAsyncioTestCase):
+    async def test_library_listing_is_one_real_mcp_tool_in_multiple_districts(self):
+        for district in ['Üsküdar', 'Kadıköy']:
+            model=AsyncMock();model.interpret.return_value=Intent(action='search',queries=[district+' kütüphane'],
+                preferences={'search_area':district},search_context={'category':'kütüphane'})
+            with patch('app.planner.mcp_session',client):
+                result,state=await Planner(model).run(PlanRequest(message=district+' kütüphanelerini listele.'))
+            self.assertEqual(result.kind,'locations');self.assertTrue(result.candidates)
+            self.assertEqual([c.tool_name for c in state.calls],['search_places'])
+            self.assertTrue(all('library' in p.categories for p in result.candidates))
+
+    async def test_non_workspace_search_does_not_emit_generic_workspace_warning(self):
+        async with client() as session:
+            reply=await session.call_tool('search_places',{'query':'strict-history'})
+        self.assertFalse(reply.isError)
+        self.assertFalse(any('Priz' in n or 'Wi-Fi' in n for n in reply.structuredContent['notices']))
+        self.assertTrue(any('erişilebilirlik' in n for n in reply.structuredContent['notices']))
+
+    def test_cultural_theme_does_not_pad_with_unrelated_venues(self):
+        from app.planner import _allowed_candidate
+        prefs=TripPreferences(preferred_categories=['historic','kültür'])
+        for category in ['museum','gallery','historic=palace','amenity=arts_centre']:
+            self.assertTrue(_allowed_candidate(self._candidate(category),prefs))
+        for category in ['park','cafe']:
+            self.assertFalse(_allowed_candidate(self._candidate(category),prefs))
+        self.assertTrue(_allowed_candidate(self._candidate('cafe'),TripPreferences(preferred_categories=['kültür','cafe'])))
+        self.assertFalse(_allowed_candidate(self._candidate('gallery'),TripPreferences(required_categories=['historic'],preferred_categories=['kültür'])))
+
+    @staticmethod
+    def _candidate(category):
+        p=place();p.categories=[category];return p

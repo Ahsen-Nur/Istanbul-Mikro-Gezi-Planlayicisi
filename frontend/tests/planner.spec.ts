@@ -7,7 +7,7 @@ const source = {
 const unknown = { value: null, status: 'unknown', source: null, verified_at: null, note: 'Bilinmiyor.' }
 
 function place(place_id: string, name: string, longitude: number, latitude: number) {
-  return { place_id, name, address_label: `${name}, İstanbul`, coordinate: { longitude, latitude }, categories: [], source }
+  return { place_id, name, address_label: `${name}, İstanbul`, coordinate: { longitude, latitude }, categories: [] as string[], source }
 }
 
 const firstPlace = place('a', 'Moda Sahili', 29.027, 40.979)
@@ -52,6 +52,7 @@ const itinerary = {
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.route('**/api/v1/agent-runs/*/tool-calls', route => route.fulfill({ json: { tool_calls: [] } }))
   await page.route('**/api/v1/agent-runs/*/trace', route => route.fulfill({ json: { status: 'succeeded', trace: { goal_met: false, plan_status: 'partial', decisions: [] } } }))
   await page.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({
     contentType: 'image/png',
@@ -230,7 +231,7 @@ test('servis hatası ve genel yanıt', async ({ page }) => {
   await expect(page.getByText('Planlama araçları')).not.toBeVisible()
 })
 
-test('kabul edilen agent kararları ve doğrulanamayan özellikler gösterilir', async ({ page }) => {
+test('kabul edilen agent kararları ve bağlama duyarlı mekân bilgileri gösterilir', async ({ page }) => {
   await page.route('**/api/v1/plans', route => route.fulfill({ json: itinerary }))
   await page.route('**/api/v1/agent-runs/run-test/tool-calls', route => route.fulfill({ json: { tool_calls: [] } }))
   await page.route('**/api/v1/agent-runs/run-test/trace', route => route.fulfill({ json: {
@@ -244,7 +245,92 @@ test('kabul edilen agent kararları ve doğrulanamayan özellikler gösterilir',
   await page.getByRole('button', { name: 'Gezi planı oluştur' }).click()
   await page.getByText('Planlama araçları').click()
   await expect(page.getByRole('list', { name: 'Agent kararları' })).toContainText('Kabul edildi · find_alternatives')
+  await expect(page.getByText('Erişilebilirlik: Doğrulanmadı', { exact: true })).toHaveCount(2)
+  await expect(page.getByText('Priz: Doğrulanmadı', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Wi-Fi: Doğrulanmadı', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Bilgisayarla çalışma: Doğrulanmadı', { exact: true })).toHaveCount(0)
+})
+
+test('çalışma alanı bilgileri yalnızca kafe/kütüphane veya açık kullanıcı isteğinde gösterilir', async ({ page }) => {
+  const cafePlace = { ...place('cafe-1', 'Moda Çalışma Kafesi', 29.026, 40.98), categories: ['amenity=cafe', 'cafe'] }
+  const mixedPlan = {
+    ...itinerary,
+    plan_id: 'mixed-plan',
+    stops: [stop(firstPlace, null), stop(cafePlace, null)],
+    assumptions: ['Priz, Wi-Fi ve bilgisayarla çalışma imkânı doğrulanmadı; saat, ücret ve erişilebilirlik ayrıntıları ayrıca kontrol edilmelidir.'],
+  }
+  let callCount = 0
+  await page.route('**/api/v1/plans', async (route) => {
+    callCount += 1
+    await route.fulfill({ json: callCount === 1 ? mixedPlan : itinerary })
+  })
+  await page.route('**/api/v1/agent-runs/run-test/tool-calls', (route) => route.fulfill({ json: { tool_calls: [] } }))
+
+  await page.goto('/')
+  await page.getByLabel('Nasıl bir gezi istiyorsun?').fill('Kadıköy sahil ve kafe gezisi.')
+  await page.getByRole('button', { name: 'Gezi planı oluştur' }).click()
+  await expect(page.getByText('Priz: Doğrulanmadı', { exact: true })).toHaveCount(1)
+  await expect(page.getByText('Wi-Fi: Doğrulanmadı', { exact: true })).toHaveCount(1)
+  await expect(page.getByText('Erişilebilirlik: Doğrulanmadı', { exact: true })).toHaveCount(2)
+
+  await page.getByLabel('Nasıl bir gezi istiyorsun?').fill('Priz ve Wi-Fi olan yürüyüş durakları planla.')
+  await page.getByRole('button', { name: 'Gezi planı oluştur' }).click()
   await expect(page.getByText('Priz: Doğrulanmadı', { exact: true })).toHaveCount(2)
+})
+
+test('aynı plan favorilere yinelenmez ve aynı başlıklı farklı favoriler ayırt edilir', async ({ page }) => {
+  const secondVariant = place('b2', 'Tekfur Sarayı Müzesi', 28.94, 41.03)
+  const planA = {
+    ...itinerary,
+    plan_id: 'balat-orig',
+    preferences: { search_area: 'Balat' },
+    stops: [stop(place('e1', 'Eksarhhane', 28.948, 41.032), null), stop(place('f1', 'Fethiye Müzesi', 28.945, 41.03), null)],
+  }
+  const planB = {
+    ...planA,
+    plan_id: 'balat-rev',
+    parent_plan_id: 'balat-orig',
+    stops: [stop(place('e1', 'Eksarhhane', 28.948, 41.032), null), stop(secondVariant, null)],
+  }
+
+  await page.addInitScript(() => {
+    localStorage.setItem('istanbul-mikro-gezi:favorites', JSON.stringify([
+      { id: 'dup-id', title: 'Moda Sahili', count: 2 },
+      { id: 'dup-id', title: 'Moda Sahili', count: 2 },
+    ]))
+  })
+  let count = 0
+  await page.route('**/api/v1/plans', async (route) => {
+    count += 1
+    await route.fulfill({ json: count === 1 ? planA : planB })
+  })
+  await page.route('**/api/v1/agent-runs/run-test/tool-calls', (route) => route.fulfill({ json: { tool_calls: [] } }))
+
+  await page.goto('/')
+  const favorites = page.getByRole('region', { name: 'Favori gezi rotaları' })
+  await expect(favorites.locator('li')).toHaveCount(1)
+
+  await page.getByLabel('Nasıl bir gezi istiyorsun?').fill('Balat rotası 1')
+  await page.getByRole('button', { name: 'Gezi planı oluştur' }).click()
+  await page.getByRole('button', { name: 'Favoriye ekle' }).click()
+
+  await page.getByLabel('Nasıl bir gezi istiyorsun?').fill('Balat rotası 2')
+  await page.getByRole('button', { name: 'Gezi planı oluştur' }).click()
+  await page.getByRole('button', { name: 'Favoriye ekle' }).click()
+
+  await expect(favorites.locator('li')).toHaveCount(3)
+  await page.route('**/api/v1/plans/balat-orig', route => route.fulfill({ json: planA }))
+  await page.route('**/api/v1/plans/balat-rev', route => route.fulfill({ json: planB }))
+  await expect(favorites.locator('.favorite-open').filter({ hasText: /Eksarhhane.*2\. Fethiye Müzesi/ })).toBeVisible()
+  await expect(favorites.locator('.favorite-open').filter({ hasText: /Eksarhhane.*Revizyon.*2\. Tekfur Sarayı Müzesi/ })).toBeVisible()
+  await favorites.locator('.favorite-open').filter({ hasText: '2. Fethiye Müzesi' }).click()
+  await expect(page.getByRole('list', { name: 'Gezi durakları' })).toContainText('Fethiye Müzesi')
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('istanbul-mikro-gezi:favorites') ?? '[]'))
+  expect(saved.filter((item: { id: string }) => item.id === 'balat-orig')).toHaveLength(1)
+  await favorites.locator('li').filter({ has: page.locator('.favorite-open').filter({ hasText: '2. Fethiye Müzesi' }) }).locator('.favorite-remove').click()
+  await expect(favorites.locator('li')).toHaveCount(2)
+  await favorites.locator('.favorite-open').filter({ hasText: 'Tekfur Sarayı Müzesi' }).click()
+  await expect(page.getByRole('list', { name: 'Gezi durakları' })).toContainText('Tekfur Sarayı Müzesi')
 })
 
 test('zorunlu kategori kullanıcıya anlaşılır gösterilir', async ({ page }) => {
@@ -310,4 +396,44 @@ test('yeni başarısız istek önceki plan duraklarını ekranda bırakmaz', asy
   await expect(page.getByRole('alert')).toContainText('Dil modeli şu anda kullanılamıyor.')
   await expect(page.getByText('Test rotası hazır.')).not.toBeVisible()
   await expect(page.locator('.leaflet-marker-icon')).toHaveCount(0)
+})
+
+test('aynı kimlik önekine sahip özdeş rotalar ayırt edilir', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('istanbul-mikro-gezi:favorites', JSON.stringify([
+    { id: 'same-prefix-A', title: 'Aynı Rota', count: 2, stops: ['A','B'], durationMinutes: 60 },
+    { id: 'same-prefix-B', title: 'Aynı Rota', count: 2, stops: ['A','B'], durationMinutes: 60 },
+  ])))
+  await page.goto('/')
+  const titles = await page.locator('.favorite-open').allTextContents()
+  expect(titles).toHaveLength(2)
+  expect(titles[0]).not.toBe(titles[1])
+})
+
+test('açık çalışma isteği favori yeniden açılınca korunur', async ({ page }) => {
+  const historical = { ...itinerary, plan_id: 'work-history', assumptions: [
+    'Priz, Wi-Fi ve bilgisayarla çalışma imkânı doğrulanmadı; saat, ücret ve erişilebilirlik ayrıntıları ayrıca kontrol edilmelidir.',
+  ] }
+  await page.route('**/api/v1/plans', route => route.fulfill({ json: historical }))
+  await page.route('**/api/v1/plans/work-history', route => route.fulfill({ json: historical }))
+  await page.goto('/')
+  await page.getByLabel('Nasıl bir gezi istiyorsun?').fill('Wi-Fi bulunan tarihi duraklar istiyorum.')
+  await page.getByRole('button', { name: 'Gezi planı oluştur' }).click()
+  await expect(page.getByText('Wi-Fi: Doğrulanmadı', { exact: true })).toHaveCount(2)
+  await page.getByRole('button', { name: 'Favoriye ekle', exact: true }).click()
+  await page.reload()
+  await page.locator('.favorite-open').click()
+  await expect(page.getByText('Wi-Fi: Doğrulanmadı', { exact: true })).toHaveCount(2)
+})
+
+test('ilgisiz özellik isteği çalışma uyarılarını etkinleştirmez', async ({ page }) => {
+  await page.route('**/api/v1/plans', route => route.fulfill({ json: { ...itinerary, assumptions: [
+    'İstenen özellikler henüz doğrulanmadı: ücretsiz giriş.',
+    'Priz, Wi-Fi ve bilgisayarla çalışma imkânı doğrulanmadı; saat, ücret ve erişilebilirlik ayrıntıları ayrıca kontrol edilmelidir.',
+  ] } }))
+  await page.goto('/')
+  await page.getByLabel('Nasıl bir gezi istiyorsun?').fill('Ücretsiz girişli tarihi duraklar.')
+  await page.getByRole('button', { name: 'Gezi planı oluştur' }).click()
+  await expect(page.getByText('Priz: Doğrulanmadı', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('İstenen özellikler henüz doğrulanmadı: ücretsiz giriş.', { exact: true })).toBeVisible()
+  await expect(page.getByText(/Priz, Wi-Fi ve bilgisayarla çalışma imkânı doğrulanmadı/)).toHaveCount(0)
 })

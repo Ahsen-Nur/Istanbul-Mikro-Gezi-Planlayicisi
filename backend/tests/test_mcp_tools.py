@@ -50,7 +50,7 @@ def fake_gateway(request: httpx.Request) -> httpx.Response:
         query = parse_qs(request.content.decode())["data"][0]
         elements = []
         if 'area.scope' in query:
-            elements = [{'type': 'node', 'id': 101+i, 'lat': 40.991+i*0.005, 'lon': 29.011+i*0.005, 'tags': {'name': f'Test Mekânı {i}', **({'amenity': 'cafe'} if '["amenity"="cafe"]' in query else {'leisure': 'park'})}} for i in range(4)]
+            elements = [{'type': 'node', 'id': 101+i, 'lat': 40.991+i*0.005, 'lon': 29.011+i*0.005, 'tags': {'name': f'Test Mekânı {i}', **({'amenity': 'cafe'} if '["amenity"="cafe"]' in query else {'amenity': 'library'} if '["amenity"="library"]' in query else {'leisure': 'park'})}} for i in range(4)]
         for kind, values in re.findall(r"(node|way|relation)\(id:([\d,]+)\);", query):
             for value in values.split(","):
                 object_id = int(value)
